@@ -28,6 +28,12 @@ bumps the minor version, anything else the patch.
   install that version from the feed; it never changes an installed tool itself. The config marks them `"Tool": true`,
   `build` lists them on a `Tools` line (`tools` with `--json`), `list` shows their type as `tool` (`tool` with `--json`),
   and `status` groups them as `tools`.
+- `pack --verify` and `go --verify` check the local feed once the plan is packed, as `verify` does, in the same run:
+  exit code `6` when a package is missing or stale, nothing checked when packing failed. `go` reads the config to check
+  against from `--config` (the plan doesn't say which config it came from). With `--json`, the result's `verify`.
+- `changelog --breaking-only` keeps only the breaking entries, and the releases that have one: whether a script or an
+  agent's instructions written for an earlier version need updating at all. With `--json`, the result says
+  `breakingOnly`.
 
 ### Changed
 
@@ -36,7 +42,6 @@ bumps the minor version, anything else the patch.
   `build`'s `Services` line and `services` no longer list them.
 - `verify` and `build`'s latest-version lookup count packages, not libraries, now that tools are among them:
   `ok 7 of 7 packages up to date`, `Latest versions found for all 7 packages`. The JSON fields keep their names.
-
 - `pack` and `go` keep going past a project that fails to clean, restore or pack: what doesn't depend on it is still
   packed, and the projects depending on it, directly or not, are `skipped` (with `--json`, `skippedFor` names the failed
   ones). The command still fails (exit code 4), naming every failed project with its step, then hints the way past them:

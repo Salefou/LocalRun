@@ -164,7 +164,8 @@ changes, update its file and its summary here together.
 - **Inspection** (`docs/agents/inspection.md`): before changing `status`, `doctor` or `verify`.
   - `status` reads the config, the plan and `up.json` only: never scans, queries NuGet or calls git.
   - `doctor` never fixes anything; its check names are a contract like codes.
-  - `verify` covers the libraries and tools producing a package, less those the plan marks `NotPacked`; `package-missing` /
+  - `verify` (and `build` / `pack` / `go --verify`, same check) covers the libraries and tools producing a package, less
+    those the plan marks `NotPacked`; `package-missing` /
     `package-stale` are not strict, `verify` fails itself (exit 6).
 - **User settings** (`docs/agents/settings.md`): before changing `UserSettings` or which command reads a setting.
   - Command line > settings > built-in default. Paths absolute or `~`-prefixed, unknown keys fail.

@@ -1,4 +1,4 @@
-namespace LocalRun.Cli;
+﻿namespace LocalRun.Cli;
 
 using LocalRun.Logger;
 using LocalRun.Options;
@@ -131,11 +131,14 @@ internal static class CommandCatalog
                 "'dev', 'beta.2'). An iteration number follows it: 1.4.3-dev.1, then .2 when packed again."),
             OptionInfo.Flag("--clean", "Clean projects before restoring them."),
             OptionInfo.Flag("--dry-run", "Only write the plan and print what would run; 'go' runs it later."),
+            OptionInfo.Flag("--verify", "Once packed, check the local feed against the config, as 'verify' does."),
         ]),
         Command("go", "Pack projects in dependency order into the local NuGet feed, following a repack config (from " +
             "'pack --dry-run', possibly edited by hand).",
         [
             OptionInfo.One("--repack-config", "<file>", $"Repack config file to read (default: {LocalRunCli.DefaultRepackConfigPath})."),
+            OptionInfo.Flag("--verify", "Once packed, check the local feed against the config, as 'verify' does."),
+            OptionInfo.One("--config", "<file>", $"With --verify, the config to check against (default: {LocalRunCli.DefaultConfigPath})."),
         ]),
         Command("up", "Build the executables of a config file (.NET tools only when named in --only), then run them side by side; Ctrl+C (or 'down' from another shell) " +
             "stops them all, killing what still runs after a grace period (--stop-timeout); Ctrl+C again (or 'down --force') " +
@@ -179,6 +182,8 @@ internal static class CommandCatalog
         [
             OptionInfo.One("--since", "<version>", "Only the releases after this one, e.g. the version your scripts or an agent's " +
                 "instructions were written for."),
+            OptionInfo.Flag("--breaking-only", "Only the breaking entries, and the releases that have one: nothing printed (no " +
+                "release with --json) means nothing that worked before needs changing."),
         ]),
         new("help", "Show this help message. With --json, the commands, options, exit codes, error codes and diagnostic codes as " +
             "data, and the agent instructions.",

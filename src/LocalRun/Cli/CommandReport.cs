@@ -333,15 +333,17 @@ internal sealed record PlotResult(string Plot);
 /// <summary>The result of <c>pack</c> and of <c>go</c>.</summary>
 /// <param name="Packed">Whether the whole plan was packed (false with <c>--dry-run</c>, or after a failure).</param>
 /// <param name="Packages">The plan, in packing order (depth, then name), with what became of each project.</param>
-internal sealed record PackResult(string Plan, bool Packed, IReadOnlyList<PackageReport> Packages)
+/// <param name="Verify">With <c>--verify</c>, the check of the feed once packed; else (or when packing failed) null.</param>
+internal sealed record PackResult(string Plan, bool Packed, IReadOnlyList<PackageReport> Packages, VerifyResult? Verify)
 {
-    public static PackResult Of(string plan, bool packed, RepackConfig repackConfig, IReadOnlyDictionary<string, PackOutcome>? outcomes) =>
+    public static PackResult Of(string plan, bool packed, RepackConfig repackConfig, IReadOnlyDictionary<string, PackOutcome>? outcomes,
+        VerifyResult? verify = null) =>
         new(plan, packed, [.. RepackExecutor.Depths(repackConfig).SelectMany(depth => depth).Select(proj =>
         {
             var outcome = outcomes?.GetValueOrDefault(proj.Name) ?? new PackOutcome();
             return new PackageReport(proj.Name, proj.PackageIdOrName, proj.Depth, proj.FromVersion.AsVersionString(),
                 proj.ToVersion.AsVersionString(), outcome.Status, outcome.DurationMs, outcome.Failure, outcome.SkippedFor);
-        })]);
+        })], verify);
 }
 
 /// <param name="Status"><see cref="PackStatus"/>: <c>planned</c>, <c>packed</c>, <c>not-packed</c>, <c>failed</c> or <c>skipped</c> (it depends on a failed project).</param>
