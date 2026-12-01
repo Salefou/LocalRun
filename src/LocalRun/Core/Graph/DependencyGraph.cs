@@ -111,11 +111,13 @@ public class DependencyGraph
             string? packageId;
             ProjectVersion version;
             bool? evaluatedPackable = null;
+            bool? evaluatedTool = null;
             if (evaluated.TryGetValue(csproj, out var fromMsBuild))
             {
                 version = ProjectVersion.Parse(fromMsBuild.Version);
                 packageId = string.Equals(fromMsBuild.PackageId, name, StringComparison.OrdinalIgnoreCase) ? null : fromMsBuild.PackageId;
                 evaluatedPackable = fromMsBuild.IsPackable;
+                evaluatedTool = fromMsBuild.PackAsTool;
             }
             else
             {
@@ -137,6 +139,7 @@ public class DependencyGraph
                 Type = type,
                 Test = test,
                 Packable = ReadPackable(doc, test, evaluatedPackable),
+                Tool = type == "executable" && IsTool(doc, evaluatedTool),
                 Version = version,
                 Dependencies = References(doc, "ProjectReference", path => Path.GetFileNameWithoutExtension(path)),
             }, References(doc, "PackageReference", id => id)));
@@ -162,6 +165,7 @@ public class DependencyGraph
                 Type = project.Type,
                 Test = project.Test,
                 Packable = project.Packable,
+                Tool = project.Tool,
                 Version = project.Version,
                 Dependencies = deps,
             });
@@ -185,7 +189,7 @@ public class DependencyGraph
         if (needed.Count == 0)
             return results;
 
-        logger.LogInformation(LogEvents.Progress, "Asking MSBuild for the version, package id and IsPackable of {Count} project(s) whose csproj does not tell them ('--csproj' skips this)...", needed.Count);
+        logger.LogInformation(LogEvents.Progress, "Asking MSBuild for the version, package id, IsPackable and PackAsTool of {Count} project(s) whose csproj does not tell them ('--csproj' skips this)...", needed.Count);
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         var answers = new EvaluatedProject?[needed.Count];
         Parallel.For(0, needed.Count, new ParallelOptions { MaxDegreeOfParallelism = MaxConcurrentEvaluations },
@@ -302,6 +306,19 @@ public class DependencyGraph
         if (test)
             return declared == true ? true : null;
         return (evaluated ?? declared) == false ? false : null;
+    }
+
+    /// <summary>
+    /// A .NET tool (<see cref="ProjectNode.Tool"/>): <c>PackAsTool</c> true, as MSBuild evaluated it, else the csproj's last
+    /// value (a <c>$(…)</c> counts as false: the executable stays a service, as before tools were packed).
+    /// </summary>
+    internal static bool IsTool(XDocument doc, bool? evaluated)
+    {
+        var ns = doc.Root!.Name.Namespace;
+        var declared = doc.Root.Elements(ns + "PropertyGroup").Elements(ns + "PackAsTool")
+            .Select(elem => bool.TryParse(elem.Value.Trim(), out bool value) ? value : (bool?)null)
+            .LastOrDefault();
+        return (evaluated ?? declared) == true;
     }
 
     /// <summary>

@@ -77,7 +77,7 @@ lrun plot --open
 
   ```
   Scanned …\samples\workspace: 11 projects in 5 solutions, 7 libraries and 4 executables
-  No library found on your sources: pack starts from the csproj versions
+  No package found on your sources: pack starts from the csproj versions
   Services: LrSample.Island.App, LrSample.RiskService, LrSample.OrderGateway, LrSample.ReportCli
   Config: …\samples\.lrun\localrun.config.json
   Next: lrun pack
@@ -223,7 +223,7 @@ lrun up
 - `pack` prints the versions and the plan's path as in step 3, then a line per depth before packing it, and
   `ok Packed 7 projects in 10 s` (`✓` on a terminal). Nothing else: the samples build without warnings. 7 packages
   are in `.feed/`, one per library: no executable.
-- `lrun verify` then prints `ok 7 of 7 libraries up to date in …\samples\.feed` and exits 0 (before `pack`, or with
+- `lrun verify` then prints `ok 7 of 7 packages up to date in …\samples\.feed` and exits 0 (before `pack`, or with
   `build … --verify`: a `no package in the local feed` warning per library, `0 of 7`, then `FAILED`, exit code 6; the
   config is written all the same). Save a file of `workspace/pricing/LrSample.Pricing` (or
   `(Get-Item workspace\pricing\LrSample.Pricing\Pricer.cs).LastWriteTime = Get-Date`) and `verify` again:
@@ -343,7 +343,7 @@ lrun build --root workspace --local-nuget .feed --csproj
 lrun pack --next --suffix dev
 ```
 
-- `build` finds your packages in `.feed/` (a source in `NuGet.config`): `Latest versions found for all 7 libraries`,
+- `build` finds your packages in `.feed/` (a source in `NuGet.config`): `Latest versions found for all 7 packages`,
   recorded as `LatestVersion` in the config (none for the executables) (`1.0.1-dev.2` for Primitives, `2.3.2-dev.2` for Logging; with
   `--log-level Debug`, a line per project). From a terminal the plot opens, and shows `latest 1.0.1-dev.2`
   under Primitives' `1.0.0`.
@@ -380,6 +380,9 @@ lrun pack --config edge.json --repack-config edge-plan.json --strict     # after
 lrun build --root edge-cases/not-packable --config edge.json --local-nuget .feed [--csproj]
 lrun pack --config edge.json --repack-config edge-plan.json [--dry-run] --strict
 lrun verify --config edge.json --repack-config edge-plan.json            # after packing not-packable with --csproj
+lrun build --root edge-cases/dotnet-tool --config edge.json --local-nuget .feed --strict
+lrun pack --config edge.json --repack-config edge-plan.json --strict
+lrun up --config edge.json [--only LrEdge.Tool]
 ```
 
 | Case | What happens |
@@ -392,7 +395,8 @@ lrun verify --config edge.json --repack-config edge-plan.json            # after
 | `package-version/`: `LrEdge.Pinned` sets `<PackageVersion>3.0.0</PackageVersion>` | `build` succeeds with no warning. `pack --dry-run` plans `1.0.0 -> 1.0.0-local.1` but warns `package-version-override`: `LrEdge.Pinned sets <PackageVersion> in its csproj, which overrides the planned version: go will pack it under the csproj's`; with `--strict`, the plan is written, then exit code 5 |
 | `unreachable-source/`: its `NuGet.config` adds a source on a `.invalid` host, and a local folder that doesn't exist | Two `source-query-failed` warnings, after about 6 s of NuGet retries: `Failed to query source '…\unreachable-source\no-such-feed': the folder doesn't exist.` and `Failed to query source 'http://lrun-samples.invalid/v3/index.json': Unable to load the service index …`; with `--strict`, `source-query-failed (2)`, exit code 5. `--csproj` skips the queries, and so the warnings |
 | `empty/`: no project | `build` warns `empty-selection`: `No project found under …\empty: the config holds none`. `pack` warns `Nothing to pack: the config holds no library producing a package.` and prints `ok Packed 0 projects`. Both exit 0, with `--strict` too: nothing to do is a valid outcome |
-| `not-packable/`: `LrEdge.Packed`, and `LrEdge.Helpers` whose folder's `Directory.Build.props` sets `IsPackable` false | `build` succeeds with no warning: it asks MSBuild about Helpers. `pack --dry-run` prints `Left out 1 library producing no package (IsPackable false, tests): LrEdge.Helpers` and plans Packed alone; `status` lists `LrEdge.Helpers  d0  1.0.0  (no package)`. With `build --csproj`, Helpers is planned too, and `pack` (with `--strict`) prints `[WRN] LrEdge.Helpers produced no package: it is not packable (IsPackable false where lrun can't read it?). Set <IsPackable>false</IsPackable> in its csproj to leave it out of the plan`, then `ok Packed 1 project in … (1 produced no package)` and `Plan updated with what was packed: …`, exit code 0 (`not-packed` is not strict). The plan holds `"NotPacked": true` for Helpers, and `verify` prints `ok 1 of 1 library up to date`, exit code 0; pointed at no plan (`--repack-config nope.json`), it reports Helpers missing, exit code 6 |
+| `not-packable/`: `LrEdge.Packed`, and `LrEdge.Helpers` whose folder's `Directory.Build.props` sets `IsPackable` false | `build` succeeds with no warning: it asks MSBuild about Helpers. `pack --dry-run` prints `Left out 1 library producing no package (IsPackable false, tests): LrEdge.Helpers` and plans Packed alone; `status` lists `LrEdge.Helpers  d0  1.0.0  (no package)`. With `build --csproj`, Helpers is planned too, and `pack` (with `--strict`) prints `[WRN] LrEdge.Helpers produced no package: it is not packable (IsPackable false where lrun can't read it?). Set <IsPackable>false</IsPackable> in its csproj to leave it out of the plan`, then `ok Packed 1 project in … (1 produced no package)` and `Plan updated with what was packed: …`, exit code 0 (`not-packed` is not strict). The plan holds `"NotPacked": true` for Helpers, and `verify` prints `ok 1 of 1 package up to date`, exit code 0; pointed at no plan (`--repack-config nope.json`), it reports Helpers missing, exit code 6 |
+| `dotnet-tool/`: `LrEdge.Tool`, an executable with `PackAsTool` true, and `LrEdge.ToolApp`, a plain one, both using the library `LrEdge.ToolLib` | `build` succeeds with no warning, prints `Services: LrEdge.ToolApp` then `Tools (packed by pack, not run by up): LrEdge.Tool`; `list` shows Tool's type as `tool`. `pack` plans `release -> local.1, 2 projects` (ToolLib at depth 1, Tool at depth 2, not ToolApp), ends `ok Packed 2 projects in …`, then `HINT To try LrEdge.Tool 1.0.0-local.1: 'dotnet tool uninstall -g LrEdge.Tool' if installed, then 'dotnet tool install -g LrEdge.Tool --version 1.0.0-local.1 --add-source …\samples\.feed' (or a tool manifest instead of -g).`, exit code 0. `status` groups Tool under `tools`; `verify` prints `ok 2 of 2 packages up to date`. `up` prints `Not running LrEdge.Tool (dotnet tools: name one in --only to run it)` and runs ToolApp alone (`Hello, app`); `up --only LrEdge.Tool` runs the tool (`Hello, tool`). Installing it as the hint says (with `--tool-path <dir>` instead of `-g`, to leave your tools alone) gives a `lredge-tool` printing `Hello, …` |
 | `non-planar/`: the two smallest graphs that can't be drawn without crossings, as dependency graphs. `k33/`: K₃,₃, every `LrEdge.Desk.*` (X, Y, Z, in `Desks.slnx`) uses every `LrEdge.Feed.*` (A, B, C, in `Feeds.slnx`). `k5/`: K₅, each `LrEdge.K<i>` uses every `K<j>` with j < i, odd ones in `Odd.slnx` and even ones in `Even.slnx` (project references within a solution, package references across) | Succeeds with no warning, 11 projects. The page reads `11 projects · 4 solutions · ⚠ 1 group cycle`: no project cycle, but Odd and Even use each other (K1 → K2 → K3), so their frames and the edges between them are red. Hovering K3 lights K4, K5 in orange and K1, K2 in blue. *Collapse all* leaves Feeds → Desks (`×9`) and Odd ⇄ Even (3 edges each way). With the default bands, Odd and Even are adjacent bands and the K edges zigzag between them, all pointing right; collapsed, Odd → Even points right and Even → Odd loops back on the left. With *Layout: free*, the layout has to route around the cycle and some K edges loop back around the frames; `lrun build --root edge-cases --plot` then shows the K₅ part on its own, the other edge cases packed beside it, never inside its loops |
 
 ### 7. Packing past a failure: the whole folder
@@ -406,9 +410,11 @@ lrun build --root . --local-nuget .feed
 lrun pack
 ```
 
-- `build` prints the intended warnings of the edge cases (see [The graph](#the-graph)), keeps 31 of 35 projects
-  (`Scanned …\samples: 35 projects in 17 solutions, 31 libraries and 4 executables`) and exits 0.
-- `pack` plans 26 libraries over 5 depths. At depth 1, three fail, each printing its error line: `LrEdge.Offline`
+- `build` prints the intended warnings of the edge cases (see [The graph](#the-graph)), keeps 35 of 38 projects
+  (`Scanned …\samples: 38 projects in 18 solutions, 32 libraries and 6 executables`), lists `Services: LrEdge.ToolApp,
+  LrSample.Island.App, LrSample.RiskService, LrSample.OrderGateway, LrSample.ReportCli` and `Tools (packed by pack, not
+  run by up): LrEdge.Tool`, and exits 0.
+- `pack` plans 29 projects over 5 depths (28 libraries and the tool `LrEdge.Tool`, at depth 2). At depth 1, three fail, each printing its error line: `LrEdge.Offline`
   (restore, `error NU1302` on the `http://` source; older SDKs fail on the unreachable source instead), `LrEdge.Top`
   (restore, `error MSB4006: There is a circular dependency…`: it still references the cycle left out of the config) and
   `LrEdge.BrokenImport` (pack, `error MSB4019`). `pack` doesn't stop there: depths 2 to 5 run (`LrEdge.Pinned` warns
@@ -420,6 +426,7 @@ lrun pack
   ```
 
   exit code 4. The hint names the option, not the `build` command: the plan doesn't record how the config was made.
+  `LrEdge.Tool` was packed, but its install hint waits for a run that succeeds.
 - Following it:
 
   ```powershell
@@ -427,10 +434,11 @@ lrun pack
   lrun pack
   ```
 
-  `build` prints `Excluded LrEdge.BrokenImport, LrEdge.Offline, LrEdge.Top` and `Kept 29 of 35 (--exclude …)`, with no
+  `build` prints `Excluded LrEdge.BrokenImport, LrEdge.Offline, LrEdge.Top` and `Kept 32 of 38 (--exclude …)`, with no
   `kept-without-dependency` warning for them (nothing uses them), and finds the packages of the first run (`Latest
-  versions found for all 24 libraries`). `pack` plans iteration 2 (`Versions: local.1 -> local.2, 23 projects`) and
-  ends `ok Packed 24 projects in …`, exit code 0.
+  versions found for all 26 packages`, the tool among them). `pack` plans iteration 2 (`Versions: local.1 -> local.2, 25
+  projects; 1 other(s)`, `LrEdge.Pinned` from its 3.0.0) and ends `ok Packed 26 projects in …`, then `HINT To try
+  LrEdge.Tool 1.0.0-local.2: …`, exit code 0.
 
 ## Changing the samples
 

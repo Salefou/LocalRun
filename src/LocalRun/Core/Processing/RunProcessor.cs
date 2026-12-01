@@ -88,6 +88,11 @@ public class RunProcessor : IRunProcessor
         {
             logger.LogInformation("Not running {Projects} (excluded)", Text.Abbreviate(exclude));
         }
+        var tools = ToolsNotRun(config, exclude, only);
+        if (tools.Count != 0)
+        {
+            logger.LogInformation("Not running {Projects} (dotnet tools: name one in --only to run it)", Text.Abbreviate(tools));
+        }
         if (executables.Count == 0)
         {
             logger.LogWarning(DiagnosticEvents.EmptySelection, "No executable to run in this config.");
@@ -257,7 +262,8 @@ public class RunProcessor : IRunProcessor
     }
 
     /// <summary>
-    /// The executables to run, dependencies first: the <paramref name="only"/> ones if given, without the excluded ones.
+    /// The executables to run, dependencies first: the <paramref name="only"/> ones if given, else the services (every
+    /// executable but the .NET tools: a tool is a command, run only when named), without the excluded ones.
     /// </summary>
     internal static List<ProjectNode> PlanRun(LocalRunConfig config, IReadOnlyCollection<string>? exclude = null,
         IReadOnlyCollection<string>? only = null)
@@ -268,7 +274,17 @@ public class RunProcessor : IRunProcessor
         var excluded = KnownExecutables("--exclude", exclude, executables);
         var kept = KnownExecutables("--only", only, executables);
 
-        return [.. executables.Where(project => (only == null || kept.Contains(project.Name)) && !excluded.Contains(project.Name))];
+        return [.. executables.Where(project => (only == null ? project.IsService : kept.Contains(project.Name)) && !excluded.Contains(project.Name))];
+    }
+
+    /// <summary>The .NET tools <see cref="PlanRun"/> leaves out by default: without <c>--only</c>, those not excluded.</summary>
+    internal static List<string> ToolsNotRun(LocalRunConfig config, IReadOnlyCollection<string>? exclude, IReadOnlyCollection<string>? only)
+    {
+        if (only != null)
+            return [];
+        var excluded = new HashSet<string>(exclude ?? [], StringComparer.OrdinalIgnoreCase);
+        return [.. config.Projects.Where(project => project.Type == "executable" && project.Tool && !excluded.Contains(project.Name))
+            .Select(project => project.Name)];
     }
 
     private static HashSet<string> KnownExecutables(string option, IReadOnlyCollection<string>? names, List<ProjectNode> executables)

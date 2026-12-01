@@ -76,6 +76,35 @@ public class RunProcessorTests
         Assert.Contains($"'--only': not an executable of this config: {name}.", ex.Message);
     }
 
+    private static LocalRunConfig WithTool()
+    {
+        var config = Config();
+        config.Projects.Add(new ProjectNode
+        {
+            Name = "Cli", Path = "Cli/Cli.csproj", Type = "executable", Tool = true,
+            Version = ProjectVersion.Parse("1.0.0"), Dependencies = ["Pricing"],
+        });
+        return config;
+    }
+
+    [Fact]
+    public void PlanRun_LeavesToolsOut_UnlessNamedInOnly()
+    {
+        Assert.Equal(["Batch", "Reports", "Risk", "Gateway"], RunProcessor.PlanRun(WithTool()).Select(p => p.Name));
+        Assert.Equal(["Cli"], RunProcessor.PlanRun(WithTool(), only: ["cli"]).Select(p => p.Name));
+        // Excluding a tool is no error: it names an executable of the config
+        Assert.Equal(["Batch", "Reports", "Risk"], RunProcessor.PlanRun(WithTool(), exclude: ["Gateway", "Cli"]).Select(p => p.Name));
+    }
+
+    [Fact]
+    public void ToolsNotRun_AreTheToolsNeitherExcludedNorAskedFor()
+    {
+        Assert.Equal(["Cli"], RunProcessor.ToolsNotRun(WithTool(), exclude: null, only: null));
+        Assert.Empty(RunProcessor.ToolsNotRun(WithTool(), exclude: ["cli"], only: null));
+        Assert.Empty(RunProcessor.ToolsNotRun(WithTool(), exclude: null, only: ["Risk"]));
+        Assert.Empty(RunProcessor.ToolsNotRun(Config(), exclude: null, only: null));
+    }
+
     [Fact]
     public void ExistingLocalFeed_IsAddedToTheRestoreSources()
     {

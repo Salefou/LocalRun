@@ -73,15 +73,15 @@ public static class FeedVerifier
         }
 
         if (libraries.Count == 0)
-            logger.LogWarning(DiagnosticEvents.EmptySelection, "No library producing a package in the config: nothing to verify");
+            logger.LogWarning(DiagnosticEvents.EmptySelection, "No project producing a package in the config: nothing to verify");
         else if (!feedExists)
             logger.LogInformation("The local feed {Feed} doesn't exist: nothing was packed into it yet", config.LocalNugetPath);
         int ok = checks.Count(check => check.Ok);
         if (libraries.Count != 0)
         {
             // The failure itself is reported by the caller
-            logger.LogInformation(ok == checks.Count ? LogEvents.Done : new EventId(), "{Ok} of {Libraries} up to date in {Feed}",
-                ok, Text.Count(checks.Count, "library", "libraries"), config.LocalNugetPath);
+            logger.LogInformation(ok == checks.Count ? LogEvents.Done : new EventId(), "{Ok} of {Packages} up to date in {Feed}",
+                ok, Text.Count(checks.Count, "package"), config.LocalNugetPath);
         }
         return checks;
     }

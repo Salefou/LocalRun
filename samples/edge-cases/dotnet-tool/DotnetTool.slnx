@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="LrEdge.Tool/LrEdge.Tool.csproj" />
+  <Project Path="LrEdge.ToolApp/LrEdge.ToolApp.csproj" />
+  <Project Path="LrEdge.ToolLib/LrEdge.ToolLib.csproj" />
+</Solution>

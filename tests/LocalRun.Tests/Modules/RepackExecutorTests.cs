@@ -71,12 +71,36 @@ public class RepackExecutorTests
             WritePackage(Path.Combine(output, "Lib.1.0.1-dev.1.nupkg"), "Lib", "1.0.1-alpha.0.38");
             File.WriteAllText(Path.Combine(output, "Lib.1.0.1-dev.1.snupkg"), "symbols");
 
-            var version = RepackExecutor.MoveToFeed(output, feed);
+            var packed = RepackExecutor.MoveToFeed(output, feed);
 
-            Assert.Equal("1.0.1-alpha.0.38", version!.ToNormalizedString());
+            Assert.Equal("1.0.1-alpha.0.38", packed!.Version.ToNormalizedString());
+            Assert.Equal("Lib", packed.Id);
+            Assert.False(packed.Tool);
             Assert.Empty(Directory.EnumerateFiles(output));
             Assert.Equal(["Lib.1.0.1-dev.1.nupkg", "Lib.1.0.1-dev.1.snupkg"],
                 Directory.EnumerateFiles(feed).Select(Path.GetFileName).Order());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void MoveToFeed_ADotnetToolPackage_IsATool()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"lrun-test-{Guid.NewGuid():N}");
+        string output = Path.Combine(root, "out");
+        string feed = Path.Combine(root, "feed");
+        Directory.CreateDirectory(output);
+        Directory.CreateDirectory(feed);
+        try
+        {
+            WritePackage(Path.Combine(output, "Cli.1.0.1-local.1.nupkg"), "Cli", "1.0.1-local.1", "<packageTypes><packageType name=\"DotnetTool\" /></packageTypes>");
+
+            var packed = RepackExecutor.MoveToFeed(output, feed);
+
+            Assert.True(packed!.Tool);
         }
         finally
         {
@@ -105,14 +129,14 @@ public class RepackExecutorTests
         Assert.Equal(expected, RepackExecutor.PackedVersionIfOther(proj, NuGet.Versioning.NuGetVersion.Parse(packed)));
     }
 
-    private static void WritePackage(string path, string id, string version)
+    private static void WritePackage(string path, string id, string version, string extraMetadata = "")
     {
         using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
         using var writer = new StreamWriter(zip.CreateEntry($"{id}.nuspec").Open());
         writer.Write($"""
             <?xml version="1.0" encoding="utf-8"?>
             <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
-              <metadata><id>{id}</id><version>{version}</version><authors>a</authors><description>d</description></metadata>
+              <metadata><id>{id}</id><version>{version}</version><authors>a</authors><description>d</description>{extraMetadata}</metadata>
             </package>
             """);
     }

@@ -35,7 +35,7 @@ everyone is "Before 1.0".
 | 8, Project identity | Projects sharing a file name (samples in open-source repos): kept, named by path | Decided, additive form |
 | 9, Failures suggest the way out | Getting past a project that can't build: `up` / `go` hints, `build --exclude` | Shipped (after 0.7.0). Related: `up --exclude`, A2 |
 | 10, Packed under another version | Repositories versioned from git tags (MinVer): the plan's version kept, or the real one reported | Shipped core (check, MinVer override); the csproj `1.0.0` of such projects open. Related: 5 (`verify`) |
-| 11, Plan only what produces a package | Non-packable libraries and test projects no longer planned, counted or expected by `verify` | Shipped (`Packable`, `not-packed`); `PackAsTool` not now |
+| 11, Plan only what produces a package | Non-packable libraries and test projects no longer planned, counted or expected by `verify` | Shipped (`Packable`, `not-packed`) |
 | 12, First-run trial leftovers | `--git-changes` without git, "latest" of a stranger's package, pinned consumers, test detection | Each open. Related: A10 |
 | Solution filters | Selecting by solution rather than by project | 1.0 blocker unless it is a new flag |
 | MCP server | Agents calling `lrun` as tools | Builds on 3 and A1–A4; conflicts with "Non-interactive CLI": ask first |
@@ -313,8 +313,8 @@ Decided (user feedback, 2026-11-21):
   The warning comes back on every `go` until the csproj changes: being reminded is fine.~~ Done in 0.7.0: `go` marks
   it `NotPacked` in the plan, `verify` reads the plan (`--repack-config`). Rejected: `go` writing it into
   `localrun.config.json` (user feedback, 2026-11-22: a step writes its own output only).
-- **Not now**: executables with `PackAsTool` (`dotnet` tools). Nothing in the graph depends on a tool, and testing one
-  from the feed means a `dotnet tool update` by hand: plan them when someone asks.
+- ~~**Not now**: executables with `PackAsTool` (`dotnet` tools).~~ Done since: tools are packed (user feedback,
+  2026-12-01, see CHANGELOG).
 
 ### 12. First-run trial leftovers **(user, 2026-11-21)**
 

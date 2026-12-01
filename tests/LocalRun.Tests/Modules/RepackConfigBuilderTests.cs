@@ -55,6 +55,34 @@ public sealed class RepackConfigBuilderTests : IDisposable
     }
 
     [Fact]
+    public async Task Tools_ArePlanned_AfterTheLibrariesTheyUse_ServicesStillLeftOut()
+    {
+        // Core <- Utils (IsPackable false) <- Cli (a tool); Service, an executable using Core, is left out
+        ProjectNode Executable(string name, bool tool) => new()
+        {
+            Name = name,
+            Path = $"{name}/{name}.csproj",
+            Type = "executable",
+            Tool = tool,
+            Version = ProjectVersion.Parse("2.0.0"),
+            Dependencies = [name == "Cli" ? "Utils" : "Core"],
+        };
+        var utils = new ProjectNode
+        {
+            Name = "Utils", Path = "Utils/Utils.csproj", Type = "library", Packable = false,
+            Version = ProjectVersion.Parse("1.0.0"), Dependencies = ["Core"],
+        };
+
+        var plan = await Plan(new BumpOptions { Suffix = "local" }, Project("Core", "1.0.0"), utils, Executable("Cli", tool: true),
+            Executable("Service", tool: false));
+
+        Assert.Equal(["Cli", "Core"], plan.Keys.Order());
+        Assert.Equal(2, plan["Cli"].Depth);
+        Assert.Equal("2.0.0-local.1", plan["Cli"].ToVersion.AsVersionString());
+        Assert.Equal(["Core"], plan["Cli"].DependsOn!);
+    }
+
+    [Fact]
     public async Task LibrariesProducingNoPackage_AreLeftOut_ButStillOrderTheOthers()
     {
         // Core <- Utils (IsPackable false) <- Api: Api still packs after Core, as it does through Utils

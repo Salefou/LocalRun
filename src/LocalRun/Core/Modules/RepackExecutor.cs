@@ -33,6 +33,10 @@ public sealed class PackOutcome
     public IReadOnlyList<string>? SkippedFor { get; internal set; }
 }
 
+/// <summary>A package a pack put into the feed, as its nuspec says.</summary>
+/// <param name="Tool">A .NET tool: its package type is <c>DotnetTool</c> (<c>PackAsTool</c>).</param>
+public sealed record PackedPackage(string Id, NuGetVersion Version, bool Tool);
+
 public static class PackStatus
 {
     public const string Planned = "planned";
@@ -64,6 +68,11 @@ public class RepackExecutor
 
     /// <summary>Each project of the last run, by name; complete after a failure too (its users are <c>skipped</c>).</summary>
     public IReadOnlyDictionary<string, PackOutcome> Outcomes => outcomes;
+
+    private readonly ConcurrentBag<PackedPackage> packedTools = [];
+
+    /// <summary>The .NET tools the last run put into the feed (their package type says so), sorted by id.</summary>
+    public IReadOnlyList<PackedPackage> PackedTools => [.. packedTools.OrderBy(tool => tool.Id, StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Prints the depths a run would go through, as <see cref="RepackAndRebuildAsync"/> does, without running them.</summary>
     public void DescribePlan(RepackConfig repackConfig)
@@ -237,7 +246,9 @@ public class RepackExecutor
                 return;
             }
             outcome.Status = PackStatus.Packed;
-            if (PackedVersionIfOther(proj, packed) is { } other)
+            if (packed.Tool)
+                packedTools.Add(packed);
+            if (PackedVersionIfOther(proj, packed.Version) is { } other)
             {
                 outcome.PackedVersion = other;
                 logger.LogWarning(DiagnosticEvents.PackedVersionDiffers,
@@ -248,22 +259,24 @@ public class RepackExecutor
     }
 
     /// <summary>Moves every file of a pack's output folder into the feed (packages, symbol packages).</summary>
-    /// <returns>The version of the package moved, or null when the pack produced none.</returns>
-    internal static NuGetVersion? MoveToFeed(string output, string feed)
+    /// <returns>The package moved, as its nuspec says, or null when the pack produced none.</returns>
+    internal static PackedPackage? MoveToFeed(string output, string feed)
     {
         if (!Directory.Exists(output))
             return null;
-        NuGetVersion? version = null;
+        PackedPackage? packed = null;
         foreach (var file in Directory.EnumerateFiles(output))
         {
             if (file.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase))
             {
                 using var reader = new PackageArchiveReader(file);
-                version = reader.GetIdentity().Version;
+                var identity = reader.GetIdentity();
+                bool tool = reader.GetPackageTypes().Any(type => type.Name.Equals(NuGet.Packaging.Core.PackageType.DotnetTool.Name, StringComparison.OrdinalIgnoreCase));
+                packed = new PackedPackage(identity.Id, identity.Version, tool);
             }
             File.Move(file, Path.Combine(feed, Path.GetFileName(file)), overwrite: true);
         }
-        return version;
+        return packed;
     }
 
     /// <summary>The version packed, normalized, when it isn't the planned one (build metadata aside).</summary>

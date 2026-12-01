@@ -90,8 +90,8 @@ internal static class StatusText
                 foreach (var proj in projects)
                 {
                     string version = proj.LatestVersion == null ? proj.Version : $"{proj.Version.PadRight(versionWidth)}  latest {proj.LatestVersion}";
-                    // Only where it isn't what its kind implies: a library producing no package, a test project producing one
-                    string packable = proj.Type == "executable" || proj.Packable == !proj.Test ? ""
+                    // Only where it isn't what its kind implies: a library or tool producing no package, a test project producing one
+                    string packable = (proj.Type == "executable" && !proj.Tool) || proj.Packable == (proj.Tool || !proj.Test) ? ""
                         : proj.Packable ? "  (packed)" : "  (no package)";
                     logger.LogInformation("    {Project}  d{Depth}  {Version}{Packable}", proj.Name.PadRight(nameWidth), proj.Depth, version, packable);
                 }
@@ -105,7 +105,8 @@ internal static class StatusText
         (string, List<ListedProject>)[] kinds =
         [
             ("libraries", [.. all.Where(proj => !proj.Test && proj.Type != "executable")]),
-            ("executables", [.. all.Where(proj => !proj.Test && proj.Type == "executable")]),
+            ("executables", [.. all.Where(proj => !proj.Test && proj.Type == "executable" && !proj.Tool)]),
+            ("tools", [.. all.Where(proj => !proj.Test && proj.Tool)]),
             ("tests", [.. all.Where(proj => proj.Test)]),
         ];
         return kinds.Where(kind => kind.Item2.Count != 0);

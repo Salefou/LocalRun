@@ -33,11 +33,23 @@ public class ProjectNode
     public bool? Packable { get; init; }
 
     /// <summary>
+    /// A .NET tool: an executable with <c>PackAsTool</c> true (written only when true). It produces a package, and
+    /// <c>up</c> runs it only when named in <c>--only</c>: a tool is a command, not a service.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Tool { get; init; }
+
+    /// <summary>
     /// What <c>pack</c> plans, <c>build</c> looks up on the sources and <c>verify</c> expects in the feed: a library, unless
-    /// <see cref="Packable"/> says otherwise; a test project only when <see cref="Packable"/> is true. Never an executable.
+    /// <see cref="Packable"/> says otherwise; a test project only when <see cref="Packable"/> is true; an executable only
+    /// when it is a <see cref="Tool"/> (and <see cref="Packable"/> isn't false).
     /// </summary>
     [JsonIgnore]
-    public bool ProducesPackage => Type != "executable" && (Packable ?? !Test);
+    public bool ProducesPackage => Type == "executable" ? Tool && Packable != false : Packable ?? !Test;
+
+    /// <summary>An executable <c>up</c> runs by default: any but a <see cref="Tool"/>.</summary>
+    [JsonIgnore]
+    public bool IsService => Type == "executable" && !Tool;
 
     public required ProjectVersion Version { get; init; }
 

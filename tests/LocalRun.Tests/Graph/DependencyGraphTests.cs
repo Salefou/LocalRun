@@ -517,6 +517,39 @@ public class DependencyGraphTests
         Assert.Equal(expected, project.ProducesPackage);
     }
 
+    [Theory]
+    // A .NET tool produces a package unless IsPackable is false; it is no service of up's
+    [InlineData("executable", true, null, true, false)]
+    [InlineData("executable", true, false, false, false)]
+    [InlineData("executable", false, null, false, true)]
+    [InlineData("library", false, null, true, false)]
+    public void Tools_ProducePackages_AndAreNoServices(string type, bool tool, bool? packable, bool producesPackage, bool isService)
+    {
+        var project = new ProjectNode
+        {
+            Name = "P", Path = "P/P.csproj", Type = type, Tool = tool, Packable = packable,
+            Version = ProjectVersion.Parse("1.0.0"), Dependencies = [],
+        };
+
+        Assert.Equal(producesPackage, project.ProducesPackage);
+        Assert.Equal(isService, project.IsService);
+    }
+
+    [Theory]
+    [InlineData("", null, false)]
+    [InlineData("<PackAsTool>true</PackAsTool>", null, true)]
+    [InlineData("<PackAsTool>True</PackAsTool>", null, true)]
+    [InlineData("<PackAsTool>true</PackAsTool><PackAsTool>false</PackAsTool>", null, false)]
+    [InlineData("<PackAsTool>$(Tool)</PackAsTool>", null, false)]
+    [InlineData("", true, true)]
+    [InlineData("<PackAsTool>true</PackAsTool>", false, false)]
+    public void IsTool_AsMsBuildSays_ElseTheCsprojsLastValue(string properties, bool? evaluated, bool expected)
+    {
+        var csproj = XDocument.Parse($"""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>{properties}</PropertyGroup></Project>""");
+
+        Assert.Equal(expected, DependencyGraph.IsTool(csproj, evaluated));
+    }
+
     [Fact]
     public void References_KeepIncludes_LessTheRemovedOnes_IgnoringUpdates()
     {

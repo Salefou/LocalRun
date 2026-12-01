@@ -96,7 +96,7 @@ internal static class CommandCatalog
             OptionInfo.One("--root", "<dir>", "Directory to scan, as for build (default: your settings, else current directory)."),
             .. Filters,
         ]),
-        Command("verify", "Check that the local feed holds an up-to-date package of every library of a config that produces one: " +
+        Command("verify", "Check that the local feed holds an up-to-date package of every library and .NET tool of a config that produces one: " +
             "none is missing, none older than its csproj version or than a file of its folder. Exit code 6 if not.",
         [
             ReadConfig,
@@ -137,7 +137,7 @@ internal static class CommandCatalog
         [
             OptionInfo.One("--repack-config", "<file>", $"Repack config file to read (default: {LocalRunCli.DefaultRepackConfigPath})."),
         ]),
-        Command("up", "Build the executables of a config file, then run them side by side; Ctrl+C (or 'down' from another shell) " +
+        Command("up", "Build the executables of a config file (.NET tools only when named in --only), then run them side by side; Ctrl+C (or 'down' from another shell) " +
             "stops them all, killing what still runs after a grace period (--stop-timeout); Ctrl+C again (or 'down --force') " +
             "kills it right away. Each one's output also goes to " +
             "<logs>/<name>.log. One up per config folder: a second one is refused (up-running). With --json, stdout gets one line " +
@@ -145,7 +145,7 @@ internal static class CommandCatalog
         [
             ReadConfig,
             OptionInfo.Many("--exclude", "<names>", "Executables not to run, e.g. the one you debug from your IDE."),
-            OptionInfo.Many("--only", "<names>", "Executables to run, the config's others left out (combines with --exclude)."),
+            OptionInfo.Many("--only", "<names>", "Executables to run, the config's others left out (combines with --exclude); the way to run a .NET tool."),
             OptionInfo.One("--logs", "<dir>", $"Folder of the services' log files, overwritten each run (default: {LocalRunCli.DefaultLogsFolder})."),
             OptionInfo.One("--stop-timeout", "<s>", "Seconds to wait after Ctrl+C before killing what still runs, 0 or more (default: " +
                 "your settings, else 10)."),
