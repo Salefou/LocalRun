@@ -447,6 +447,7 @@ refuses on SDK 8. [`up`](#up) doesn't run tools unless named in `--only`.
 | `--alpha` | — | Shorthand for `--next --suffix alpha`. Cannot be combined with another bump or `--suffix`. |
 | `--clean` | off | Make `go` run `dotnet clean` before restoring. |
 | `--dry-run` | off | Only write the plan and print what would run. Run it later with `go`, edited or not. |
+| `--verify` | off | Once packed, check the local feed against the config, as [`verify`](#verify) does: exit code `6` when a package is missing or stale. Not with `--dry-run` (exit code `2`). |
 
 ```sh
 lrun pack --patch --suffix dev             # plan and pack
@@ -503,6 +504,8 @@ no solution references get none.
 | Option | Default | Description |
 |---|---|---|
 | `--repack-config <file>` | `.lrun/repack.config.json` | Repack config file to read. |
+| `--verify` | off | Once packed, check the local feed against the config, as [`verify`](#verify) does: exit code `6` when a package is missing or stale. Skipped when packing failed (exit code `4`). |
+| `--config <file>` | `.lrun/localrun.config.json` | With `--verify`, the config to check against (the plan doesn't say which config it came from); read before packing. Without `--verify`: exit code `2`. |
 
 Output (`pack` prints the same, after the versions and the plan's path):
 
@@ -555,7 +558,8 @@ FAILED verify failed: 3 of 7 packages missing or stale in the local feed: LrSamp
 ```
 
 It exits `0` when every library is up to date, `6` otherwise (error code `verify-failed`; each library not up to date is
-a `package-missing` or `package-stale` diagnostic). `build --verify` runs the same check on the config it just wrote.
+a `package-missing` or `package-stale` diagnostic). `build --verify` runs the same check on the config it just wrote, and
+`pack --verify` / `go --verify` on the config once its plan is packed (with the plan's `NotPacked` marks, as just written).
 
 Only the project's own folder is looked at: a change to a `Directory.Build.props` above it, or to a library it
 references, doesn't make it stale (the library has its own line). Times are the files' modification times, so a tool
@@ -853,12 +857,14 @@ also shows its `[Unreleased]` changes.
 | Option | Default | Description |
 |---|---|---|
 | `--since <version>` | the whole changelog | Only the releases after this one, e.g. the version your scripts or an agent's instructions were written for. Not a version: exit code `2`. |
+| `--breaking-only` | off | Only the breaking entries, and the releases that have one (their summary left out), e.g. to tell whether a script or an agent's instructions need updating at all. Nothing breaking: `No breaking changes after <version>`, and no release with `--json`. |
 
 ```sh
 lrun changelog --since 0.5.1
+lrun changelog --since 0.5.1 --breaking-only
 ```
 
-With `--json`, the result is `since` and `releases`, newest first, each with `version` (for unreleased changes, the
+With `--json`, the result is `since`, `breakingOnly` and `releases`, newest first, each with `version` (for unreleased changes, the
 version they will ship as), `date` (null when unreleased), `unreleased`, `summary` (the paragraph a release opens
 with, or null) and `sections`: `kind` (`Added`, `Changed`, `Fixed`, `Removed`, ...) and `entries`, each `text`
 (markdown) and `breaking` (something that worked may now fail or behave differently).
@@ -1098,7 +1104,7 @@ Results:
 | `list` | `root`, `filters`, `scanned`, `counts` (`total`, `libraries`, `executables`), `projects` in dependency order: `name`, `packageId`, `type` (`library` / `executable`), `depth` (from 0), `version` (the csproj's), `path` (relative to the root), `solution` (full path, or `null`), `dependencies` (as in the config: listed or not), `latestVersion` (always `null`: `list` never queries the sources), `test` (a test project, with `--tests`), `packable` (whether it produces a package, so `pack` plans it), `tool` (a .NET tool: `PackAsTool` true); then `leftOut` and `gitChanges`, as for `build`. `written` is empty. |
 | `status` | `config`, `written` (when the file was last written), `root`, `localNuget`, `build` (the config's `Build` in camelCase, or `null` for an older config), `counts`, `projects` as in `list` (with `latestVersion`), `plan` (`null` without one): `path`, `written`, `olderThanConfig`, `clean`, `packages` in packing order (`project`, `packageId`, `depth`, `from`, `to`); `running`: the `up` running with this config, as in `down`'s `up`, or `null`. `written` (the envelope's) is empty. |
 | `verify` | `config`, `feed`, `libraries` (the packages expected, .NET tools included), `ok`, `missing`, `stale` (counts), `packages` in config order: `project`, `packageId`, `status` (`ok`, `missing`, `stale`), `reason` (for `stale`: `csproj-ahead` or `edited`), `csprojVersion`, `feedVersion` (the newest in the feed), `packedAt`, `editedFile` (relative to the project's folder) and `editedAt` (times in UTC). `build --verify` puts the same object under `verify` in its result. |
-| `pack`, `go` | `plan` (the repack config's path), `packed` (`false` with `--dry-run`, or when packing failed), `packages` in packing order: `project`, `packageId`, `depth`, `from`, `to`, `status`, `durationMs`, `failure`, `skippedFor`. `status` is `planned` (dry run), `packed`, `not-packed` (the pack succeeded but produced no package: warning `not-packed`), `failed`, or `skipped` (it depends on a failed project, directly or not: `skippedFor` names the failed ones, null otherwise). `durationMs` is the time in the project's `dotnet` commands. `failure` is `step` (`clean`, `restore`, `pack`), `exitCode`, `output`: the command's error lines, or its last lines when it printed none (at most 20), `errors`: those lines as data, each `code`, `message`, `file`, `line`, `column` and `project` (null when the line doesn't say; `project` is the one being built, maybe one the failing project references), at most 50, and `errorCount`, before that cap. MSBuild's summary repeats each error and a multi-targeted project reports it once per framework: `errors` holds it once. When no line is in MSBuild's format (a crash, a timeout), `errors` is empty: read `output`. |
+| `pack`, `go` | `plan` (the repack config's path), `packed` (`false` with `--dry-run`, or when packing failed), `packages` in packing order: `project`, `packageId`, `depth`, `from`, `to`, `status`, `durationMs`, `failure`, `skippedFor`. `verify`: with `--verify`, the same object as `verify`'s result, checked once packed (null without it, or when packing failed). `status` is `planned` (dry run), `packed`, `not-packed` (the pack succeeded but produced no package: warning `not-packed`), `failed`, or `skipped` (it depends on a failed project, directly or not: `skippedFor` names the failed ones, null otherwise). `durationMs` is the time in the project's `dotnet` commands. `failure` is `step` (`clean`, `restore`, `pack`), `exitCode`, `output`: the command's error lines, or its last lines when it printed none (at most 20), `errors`: those lines as data, each `code`, `message`, `file`, `line`, `column` and `project` (null when the line doesn't say; `project` is the one being built, maybe one the failing project references), at most 50, and `errorCount`, before that cap. MSBuild's summary repeats each error and a multi-targeted project reports it once per framework: `errors` holds it once. When no line is in MSBuild's format (a crash, a timeout), `errors` is empty: read `output`. |
 | `plot` | `plot`: the page's path. |
 | `settings` | `path`, `created`, `valid` (false when the commands reading the file would fail on it), `problem`. |
 | `version` | `version`. |

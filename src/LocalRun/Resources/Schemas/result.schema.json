@@ -339,9 +339,13 @@
           "description": "The plan, in packing order (depth, then name), with what became of each project.",
           "type": "array",
           "items": { "$ref": "#/$defs/PackageReport" }
+        },
+        "verify": {
+          "description": "With --verify, the check of the feed once packed; else, or when packing failed, null.",
+          "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/VerifyResult" }]
         }
       },
-      "required": ["plan", "packed", "packages"],
+      "required": ["plan", "packed", "packages", "verify"],
       "additionalProperties": false
     },
     "PackageReport": {
@@ -574,9 +578,10 @@
       "type": "object",
       "properties": {
         "since": { "description": "The version given to --since, or null for the whole changelog.", "type": ["string", "null"] },
+        "breakingOnly": { "description": "With --breaking-only: only the breaking entries, and the releases that have one.", "type": "boolean" },
         "releases": { "description": "Newest first.", "type": "array", "items": { "$ref": "#/$defs/ChangelogRelease" } }
       },
-      "required": ["since", "releases"],
+      "required": ["since", "breakingOnly", "releases"],
       "additionalProperties": false
     },
     "ChangelogRelease": {

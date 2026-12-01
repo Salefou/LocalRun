@@ -241,6 +241,32 @@ public sealed class JsonOutputTests : IDisposable
     }
 
     [Fact]
+    public async Task ChangelogBreakingOnly_KeepsTheBreakingEntries_AndTheReleasesThatHaveOne()
+    {
+        var json = await LrunAsync("changelog", "--since", "0.5.1", "--breaking-only", "--json");
+
+        Assert.Equal(LocalRunCli.ExitSuccess, json.ExitCode);
+        var result = json.Json.GetProperty("result");
+        Assert.True(result.GetProperty("breakingOnly").GetBoolean());
+        var releases = result.GetProperty("releases").EnumerateArray().ToList();
+        // 0.6.0 and 0.7.0 each break something; a release without a breaking entry would be left out
+        Assert.Contains(releases, release => release.GetProperty("version").GetString() == "0.6.0");
+        Assert.All(releases, release =>
+        {
+            Assert.Equal(JsonValueKind.Null, release.GetProperty("summary").ValueKind);
+            Assert.All(release.GetProperty("sections").EnumerateArray(), section =>
+                Assert.All(section.GetProperty("entries").EnumerateArray(), entry => Assert.True(entry.GetProperty("breaking").GetBoolean())));
+        });
+
+        var plain = await LrunAsync("changelog", "--since", "0.6.0", "--breaking-only");
+
+        string text = Encoding.UTF8.GetString(plain.Stdout);
+        Assert.Contains("## [0.7.0] - 2026-11-24", text);
+        Assert.Contains("- **Breaking:** `pack` plans libraries only", text);
+        Assert.DoesNotContain("## [0.6.0]", text);
+    }
+
+    [Fact]
     public async Task Changelog_RejectsASinceThatIsNoVersion()
     {
         var run = await LrunAsync("changelog", "--since", "latest", "--json");
@@ -423,13 +449,18 @@ public sealed class JsonOutputTests : IDisposable
             (await LrunAsync("build", "--root", root, "--local-nuget", feed, "--include-external", "--csproj", "--json")).ExitCode);
         Assert.Equal(LocalRunCli.ExitSuccess, (await LrunAsync("pack", "--dry-run", "--json")).ExitCode);
 
-        var go = await LrunAsync("go", "--json");
+        var go = await LrunAsync("go", "--verify", "--json");
 
         Assert.Equal(LocalRunCli.ExitSuccess, go.ExitCode);
         var packages = go.Json.GetProperty("result").GetProperty("packages").EnumerateArray()
             .ToDictionary(package => package.GetProperty("project").GetString()!, package => package.GetProperty("status").GetString());
         Assert.Equal("packed", packages["Lib"]);
         Assert.Equal("not-packed", packages["Helpers"]);
+        // --verify checks against the plan as just marked: Helpers isn't expected
+        var checkedOnce = go.Json.GetProperty("result").GetProperty("verify");
+        Assert.EndsWith(Path.Combine(".lrun", "localrun.config.json"), checkedOnce.GetProperty("config").GetString());
+        Assert.Equal("Lib", Assert.Single(checkedOnce.GetProperty("packages").EnumerateArray()).GetProperty("project").GetString());
+        Assert.Equal(1, checkedOnce.GetProperty("ok").GetInt32());
         var warning = Assert.Single(go.Json.GetProperty("diagnostics").EnumerateArray(),
             diagnostic => diagnostic.GetProperty("code").GetString() == "not-packed");
         Assert.Contains("Helpers", warning.GetProperty("message").GetString());
@@ -678,6 +709,29 @@ public sealed class JsonOutputTests : IDisposable
 
         Assert.Equal(LocalRunCli.ExitSuccess, again.ExitCode);
         Assert.Equal(1, again.Json.GetProperty("result").GetProperty("ok").GetInt32());
+    }
+
+    [Fact]
+    public async Task PackVerify_ChecksTheFeedOncePacked()
+    {
+        string root = Path.Combine(workDir, "repos");
+        WriteCsproj(root, "Lib", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>
+            </Project>
+            """);
+        string feed = Path.Combine(workDir, "feed");
+        Assert.Equal(LocalRunCli.ExitSuccess,
+            (await LrunAsync("build", "--root", root, "--local-nuget", feed, "--include-external", "--csproj", "--json")).ExitCode);
+
+        var pack = await LrunAsync("pack", "--verify", "--json");
+
+        Assert.Equal(LocalRunCli.ExitSuccess, pack.ExitCode);
+        var result = pack.Json.GetProperty("result");
+        Assert.True(result.GetProperty("packed").GetBoolean());
+        var verify = result.GetProperty("verify");
+        Assert.Equal(feed, verify.GetProperty("feed").GetString());
+        Assert.Equal("ok", Assert.Single(verify.GetProperty("packages").EnumerateArray()).GetProperty("status").GetString());
     }
 
     [Fact]

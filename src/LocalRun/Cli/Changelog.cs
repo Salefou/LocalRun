@@ -24,8 +24,9 @@ internal sealed record ChangelogRelease(string Version, string? Date, bool Unrel
     IReadOnlyList<ChangelogSection> Sections, [property: JsonIgnore] string Markdown);
 
 /// <param name="Since">The version given to <c>--since</c>, or null for the whole changelog.</param>
+/// <param name="BreakingOnly">With <c>--breaking-only</c>: only the breaking entries, and the releases that have one.</param>
 /// <param name="Releases">Newest first.</param>
-internal sealed record ChangelogResult(string? Since, IReadOnlyList<ChangelogRelease> Releases);
+internal sealed record ChangelogResult(string? Since, bool BreakingOnly, IReadOnlyList<ChangelogRelease> Releases);
 
 /// <summary>
 /// The repository's <c>CHANGELOG.md</c>, embedded in the tool and read by <c>lrun changelog</c>, so an agent can see what
@@ -78,6 +79,24 @@ internal static partial class Changelog
     /// <summary>The releases newer than <paramref name="since"/> (all of them when null), in SemVer order.</summary>
     public static List<ChangelogRelease> Since(IEnumerable<ChangelogRelease> releases, NuGetVersion? since) =>
         [.. releases.Where(release => since == null || (NuGetVersion.TryParse(release.Version, out var version) && version > since))];
+
+    /// <summary>
+    /// The <c>**Breaking:**</c> entries alone, so a script or an agent can tell whether anything it relies on changed:
+    /// sections and releases left without one are dropped, and so is a release's summary. The markdown is rewritten from
+    /// what is kept, each entry on one line.
+    /// </summary>
+    public static List<ChangelogRelease> BreakingOnly(IEnumerable<ChangelogRelease> releases) =>
+        [.. releases.Select(release =>
+            {
+                List<ChangelogSection> sections = [.. release.Sections
+                    .Select(section => new ChangelogSection(section.Kind, [.. section.Entries.Where(entry => entry.Breaking)]))
+                    .Where(section => section.Entries.Count != 0)];
+                string heading = release.Markdown.Split('\n')[0];
+                string markdown = string.Join("\n\n", [heading, .. sections.Select(section =>
+                    $"### {section.Kind}\n\n" + string.Join('\n', section.Entries.Select(entry => $"- {entry.Text}")))]);
+                return release with { Summary = null, Sections = sections, Markdown = markdown };
+            })
+            .Where(release => release.Sections.Count != 0)];
 
     private sealed class Builder(string version, string? date, bool unreleased)
     {

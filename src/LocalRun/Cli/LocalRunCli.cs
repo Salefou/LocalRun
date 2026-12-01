@@ -263,16 +263,20 @@ public static class LocalRunCli
     private static void ShowChangelog(CommandLineArgs args, CommandOutput output)
     {
         string? sinceText = args.Value("--since");
+        bool breakingOnly = args.Flag("--breaking-only");
         args.EnsureAllConsumed();
         NuGetVersion? since = null;
         if (sinceText != null && !NuGetVersion.TryParse(sinceText, out since))
             throw new UsageException($"'--since' takes a version, e.g. 0.5.1 (got '{sinceText}').");
 
         var releases = Changelog.Since(Changelog.Parse(Changelog.Text(), ReleaseVersion), since);
+        if (breakingOnly)
+            releases = Changelog.BreakingOnly(releases);
         if (OutputMode.Json)
-            output.Result = new ChangelogResult(sinceText, releases);
+            output.Result = new ChangelogResult(sinceText, breakingOnly, releases);
         else if (releases.Count == 0)
-            logger.LogInformation("No changes after {Since} in {Command} {Version}.", sinceText, CommandName, Version);
+            logger.LogInformation("No {Changes}{After} in {Command} {Version}.", breakingOnly ? "breaking changes" : "changes",
+                sinceText == null ? "" : $" after {sinceText}", CommandName, Version);
         else
             Console.WriteLine(string.Join("\n\n", releases.Select(release => release.Markdown)));
     }
@@ -480,9 +484,12 @@ public static class LocalRunCli
         // The settings only supply the default suffix; --suffix wins
         RepackOptions repackOptions = RepackOptionsParser.Parse(args, UserSettings.Load().Suffix);
         bool dryRun = args.Flag("--dry-run");
+        bool verify = args.Flag("--verify");
         if (args.Flag("--go"))
             throw new UsageException($"'--go' was removed in 0.4.0: '{CommandName} pack' now packs, '{CommandName} pack --dry-run' only writes the plan.");
         args.EnsureAllConsumed();
+        if (dryRun && verify)
+            throw new UsageException("'--verify' checks the feed after packing: it can't go with '--dry-run', which packs nothing.");
 
         LocalRunConfig config = await ReadFromFile<LocalRunConfig>(configPath, "--config", "build");
         RepackConfig repackConfig = await new RepackConfigBuilder().BuildRepackConfig(config, repackOptions);
@@ -499,28 +506,37 @@ public static class LocalRunCli
         }
         else
         {
-            await ExecutePlanAsync(repackConfig, repackConfigPath, output);
+            await ExecutePlanAsync(repackConfig, repackConfigPath, output, verify ? (Path.GetFullPath(configPath), config) : null);
         }
     }
 
     private static async Task GoAsync(CommandLineArgs args, CommandOutput output)
     {
         string repackConfigPath = Path.GetFullPath(args.Value("--repack-config") ?? DefaultRepackConfigPath);
+        bool verify = args.Flag("--verify");
+        string? configOption = args.Value("--config");
         args.EnsureAllConsumed();
+        if (configOption != null && !verify)
+            throw new UsageException("'--config' is read by '--verify' only: without it, go packs what the plan says.");
 
+        // Before packing, so that a missing config fails at once rather than after the whole plan
+        string configPath = Path.GetFullPath(configOption ?? DefaultConfigPath);
+        LocalRunConfig? config = verify ? await ReadFromFile<LocalRunConfig>(configPath, "--config", "build") : null;
         RepackConfig repackConfig = await ReadFromFile<RepackConfig>(repackConfigPath, "--repack-config", "pack");
         // pack says so when planning; a plan emptied by hand needs saying here
         if (repackConfig.RepackTrees.All(tree => tree.Projects.Count == 0))
             logger.LogWarning(DiagnosticEvents.EmptySelection, "Nothing to pack: the plan holds no project.");
-        await ExecutePlanAsync(repackConfig, repackConfigPath, output);
+        await ExecutePlanAsync(repackConfig, repackConfigPath, output, config == null ? null : (configPath, config));
     }
 
     /// <summary>
     /// Packs a plan; the result says what became of each project, after a failure too. A project packed under another
     /// version than planned has the version packed written into the plan, one that produced no package is marked
-    /// <c>NotPacked</c> there, so that the plan and the result say what the feed holds.
+    /// <c>NotPacked</c> there, so that the plan and the result say what the feed holds. With <paramref name="verify"/>,
+    /// then checks the feed against that config, as <c>verify</c> does (exit code 6 when a package is missing or stale).
     /// </summary>
-    private static async Task ExecutePlanAsync(RepackConfig repackConfig, string repackConfigPath, CommandOutput output)
+    private static async Task ExecutePlanAsync(RepackConfig repackConfig, string repackConfigPath, CommandOutput output,
+        (string Path, LocalRunConfig Config)? verify = null)
     {
         var executor = new RepackExecutor(PackExcludeHint);
         bool packed = false;
@@ -543,6 +559,15 @@ public static class LocalRunCli
         // Last, after the plan's path: the next thing to do (only after a success: a failure has its own hint)
         foreach (var tool in executor.PackedTools)
             logger.LogInformation(LogEvents.Hint, "{Hint}", ToolInstallHint(tool, repackConfig.LocalNugetPath));
+
+        if (verify is { } checkAgainst)
+        {
+            // The plan as just updated: what produced no package isn't expected, as for verify
+            var verifyResult = VerifyResult.Of(checkAgainst.Path, checkAgainst.Config.LocalNugetPath,
+                FeedVerifier.Verify(checkAgainst.Config, repackConfig));
+            output.Result = PackResult.Of(repackConfigPath, packed, repackConfig, executor.Outcomes, verifyResult);
+            verifyResult.ThrowIfFailed();
+        }
     }
 
     private static async Task RunExecutablesAsync(CommandLineArgs args, CommandOutput output)

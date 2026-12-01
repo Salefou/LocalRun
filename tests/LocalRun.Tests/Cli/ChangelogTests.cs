@@ -94,6 +94,20 @@ public class ChangelogTests
     }
 
     [Fact]
+    public void BreakingOnly_KeepsTheBreakingEntries_InTheReleasesThatHaveOne()
+    {
+        var releases = Changelog.BreakingOnly(Changelog.Parse(Sample, "0.3.0"));
+
+        var release = Assert.Single(releases);
+        Assert.Equal("0.2.0", release.Version);
+        Assert.Null(release.Summary);
+        var section = Assert.Single(release.Sections);
+        Assert.Equal("Changed", section.Kind);
+        Assert.Equal("**Breaking:** `--old` is now `--new`.", Assert.Single(section.Entries).Text);
+        Assert.Equal("## [0.2.0] - 2026-11-02\n\n### Changed\n\n- **Breaking:** `--old` is now `--new`.", release.Markdown);
+    }
+
+    [Fact]
     public void TheShippedChangelog_ParsesWithAVersionAndADateForEachRelease()
     {
         var releases = Changelog.Parse(Changelog.Text(), LocalRunCli.ReleaseVersion);
