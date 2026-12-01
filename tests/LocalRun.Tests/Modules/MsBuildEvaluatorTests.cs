@@ -72,12 +72,13 @@ public class MsBuildEvaluatorTests : IDisposable
               "Properties": {
                 "Version": "10.0.0-preview.1",
                 "PackageId": "Acme.Lib",
-                "IsPackable": "false"
+                "IsPackable": "false",
+                "PackAsTool": "true"
               }
             }
             """);
 
-        Assert.Equal(new EvaluatedProject("10.0.0-preview.1", "Acme.Lib", IsPackable: false), parsed);
+        Assert.Equal(new EvaluatedProject("10.0.0-preview.1", "Acme.Lib", IsPackable: false, PackAsTool: true), parsed);
     }
 
     [Fact]

@@ -134,8 +134,8 @@ changes, update its file and its summary here together.
   `RepackConfigBuilder`, `PackageIterations`, how `build` records `LatestVersion`, or README "Versioning rules".
   - The csproj is never written. `pack` never plans a stable version (the CLI's suffix defaults to `local`).
   - `pack` plans, `build` looks up `LatestVersion` for, and `verify` expects only the libraries producing a package
-    (`ProjectNode.ProducesPackage`): not executables (built by `up`), not `IsPackable` false, not test projects unless
-    their csproj sets `IsPackable` true.
+    (`ProjectNode.ProducesPackage`): not executables (built by `up`) except .NET tools (`PackAsTool`, `Tool` in the
+    config), not `IsPackable` false, not test projects unless their csproj sets `IsPackable` true.
   - The base is the latest over all the restore sources plus the local feed, or the csproj version when higher (by the
     number alone, then the bump flag is ignored). One iteration number `.N` for the whole plan, no counter file.
 - **Execution** (`docs/agents/execution.md`): before changing `RepackExecutor`, `SolutionProperties`, `DotnetOutput`,
@@ -148,6 +148,8 @@ changes, update its file and its summary here together.
   - `go` (and `pack`) keep going past a failed project; what depends on it (`DependsOn` in the plan, transitively) is
     `skipped` with `skippedFor`, never packed. Exit 4, then `add '--exclude <failed>' to your 'lrun build'`, none when
     nothing else would pack. A plan without `DependsOn` skips everything after a failing depth.
+  - .NET tools: `go` packs them and only hints at installing them (a `Hint` line per tool, from the package type);
+    `lrun` never runs `dotnet tool`. `up` runs a tool only when `--only` names it.
   - `up`: builds sequentially (every one even after a failure, each with `--force` so floating versions take the
     feed's latest), runs side by side, no readiness checks by design, `dotnet run` processes in a
     kill-on-close job. The Ctrl+C rules and how to test them from automation are in the file.
@@ -162,7 +164,7 @@ changes, update its file and its summary here together.
 - **Inspection** (`docs/agents/inspection.md`): before changing `status`, `doctor` or `verify`.
   - `status` reads the config, the plan and `up.json` only: never scans, queries NuGet or calls git.
   - `doctor` never fixes anything; its check names are a contract like codes.
-  - `verify` covers the libraries producing a package, less those the plan marks `NotPacked`; `package-missing` /
+  - `verify` covers the libraries and tools producing a package, less those the plan marks `NotPacked`; `package-missing` /
     `package-stale` are not strict, `verify` fails itself (exit 6).
 - **User settings** (`docs/agents/settings.md`): before changing `UserSettings` or which command reads a setting.
   - Command line > settings > built-in default. Paths absolute or `~`-prefixed, unknown keys fail.

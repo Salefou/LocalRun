@@ -8,8 +8,16 @@ Read before changing `BumpOptions`, `RepackOptionsParser`, `RepackConfigBuilder`
   executables out, and `build` doesn't look up their `LatestVersion`. Nothing consumes an executable as a package, `up`
   builds it from source, and packing one could only fail (native AOT needing `vswhere.exe`, a test harness referencing
   a dummy package) or be refused by the SDK (Web/Worker projects default to `IsPackable=false`), stopping the whole
-  chain; a lookup by its name finds strangers' packages (`TestApp`, `ConsoleDemo` on nuget.org). Not handled: an
-  executable packed on purpose as a .NET tool (`PackAsTool`; ROADMAP item 11, "not now").
+  chain; a lookup by its name finds strangers' packages (`TestApp`, `ConsoleDemo` on nuget.org).
+- **.NET tools are planned** (user feedback, 2026-12-01): an executable with `PackAsTool` true is packed
+  on purpose, so it is the exception to "libraries only". `build` records it as `Tool` (written only when true), from
+  MSBuild where the csproj can't tell (`PackAsTool` is in `MsBuildEvaluator.IdentityProperties`), else the csproj's last
+  value; a `$(…)` counts as false (the executable stays a service, as before). `ProducesPackage` is then true unless
+  `IsPackable` is false, so the plan, the lookup and `verify` follow without a rule of their own.
+  `RepackConfigBuilder.LibrariesOf` keeps tools, so they get a depth after the libraries they use and a `DependsOn`.
+  Chosen over an `IsPackable` opt-in (a tool rarely sets it), a `pack --tools` flag (the plan would depend on how it was
+  reached) and a `tool` type (changes what `Type` means: a schema bump). `up` leaves tools out unless named, and `go`
+  only hints at installing them (`docs/agents/execution.md`).
 - **Only what produces a package** (ROADMAP item 11, user feedback, 2026-11-21/22): `ProjectNode.ProducesPackage` is
   the one rule `pack` (plan), `build` (`LatestVersion` lookup) and `verify` (expected packages) share. A library does
   unless `IsPackable` is false; a test project kept with `--tests` doesn't unless its own csproj sets `IsPackable` true

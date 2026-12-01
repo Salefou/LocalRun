@@ -299,8 +299,11 @@ public static class LocalRunCli
         await WriteToFile(configPath, localRunConfig);
         output.Written.Add(configPath);
 
-        var services = localRunConfig.Projects.Where(proj => proj.Type == "executable").Select(proj => proj.Name).ToList();
+        var services = localRunConfig.Projects.Where(proj => proj.IsService).Select(proj => proj.Name).ToList();
+        var tools = localRunConfig.Projects.Where(proj => proj.Type == "executable" && proj.Tool).Select(proj => proj.Name).ToList();
         logger.LogInformation("Services: {Services}", services.Count == 0 ? "none" : Text.Abbreviate(services));
+        if (tools.Count != 0)
+            logger.LogInformation("Tools (packed by pack, not run by up): {Tools}", Text.Abbreviate(tools));
         logger.LogInformation("Config: {Path}", configPath);
         // As 'plot' with its defaults, from the config just written. Opened for someone at a terminal only: an agent or a
         // CI job can't use a browser window popping up on its machine
@@ -312,8 +315,8 @@ public static class LocalRunCli
 
         var verifyResult = verify ? VerifyResult.Of(configPath, localNugetPath, FeedVerifier.Verify(localRunConfig)) : null;
         output.Result = new BuildResult(configPath, rootPath, localNugetPath, ConfigBuilder.Filters(configOptions), summary.Scanned,
-            new ProjectCounts(localRunConfig.Projects.Count, localRunConfig.Projects.Count - services.Count, services.Count),
-            services, summary.LeftOut, summary.GitChanges, plotPath, verifyResult);
+            new ProjectCounts(localRunConfig.Projects.Count, localRunConfig.Projects.Count - services.Count - tools.Count, services.Count + tools.Count),
+            services, summary.LeftOut, summary.GitChanges, plotPath, verifyResult, tools);
         verifyResult?.ThrowIfFailed();
     }
 
@@ -427,7 +430,7 @@ public static class LocalRunCli
             logger.LogInformation("Depth {Depth}/{Depths}:", i + 1, depths.Count);
             foreach (var proj in depths[i])
             {
-                logger.LogInformation("  {Project}  {Type,-10}  {Version,-14}  {Solution}", proj.Name.PadRight(nameWidth), proj.Type,
+                logger.LogInformation("  {Project}  {Type,-10}  {Version,-14}  {Solution}", proj.Name.PadRight(nameWidth), proj.Tool ? "tool" : proj.Type,
                     proj.Version.AsVersionString(), proj.SolutionPath == null ? "(no solution)" : Path.GetFileName(proj.SolutionPath));
             }
         }
@@ -537,6 +540,9 @@ public static class LocalRunCli
             }
             output.Result = PackResult.Of(repackConfigPath, packed, repackConfig, executor.Outcomes);
         }
+        // Last, after the plan's path: the next thing to do (only after a success: a failure has its own hint)
+        foreach (var tool in executor.PackedTools)
+            logger.LogInformation(LogEvents.Hint, "{Hint}", ToolInstallHint(tool, repackConfig.LocalNugetPath));
     }
 
     private static async Task RunExecutablesAsync(CommandLineArgs args, CommandOutput output)
@@ -662,6 +668,18 @@ public static class LocalRunCli
     /// </summary>
     internal static string PackExcludeHint(IReadOnlyCollection<string> failed) =>
         $"To pack the others: add '--exclude {string.Join(' ', failed.Select(Quote))}' to your '{CommandName} build', then run '{CommandName} pack' again.";
+
+    /// <summary>
+    /// How to try a .NET tool <c>go</c> just packed (user feedback, 2026-12-01: <c>lrun</c> never changes an
+    /// installed tool itself). Uninstall then install, as <c>scripts/install-tools.ps1</c> does: the planned prerelease sorts
+    /// below an installed release, which <c>dotnet tool update</c> refuses on SDK 8.
+    /// </summary>
+    internal static string ToolInstallHint(PackedPackage tool, string feed)
+    {
+        string version = tool.Version.ToNormalizedString();
+        return $"To try {tool.Id} {version}: 'dotnet tool uninstall -g {tool.Id}' if installed, then " +
+            $"'dotnet tool install -g {tool.Id} --version {version} --add-source {Quote(feed)}' (or a tool manifest instead of -g).";
+    }
 
     /// <summary>How long <c>down</c> waits beyond <c>up</c>'s grace period: the kills, the last output lines, the result.</summary>
     private static readonly TimeSpan DownMargin = TimeSpan.FromSeconds(30);

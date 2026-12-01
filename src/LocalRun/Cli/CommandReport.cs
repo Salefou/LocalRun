@@ -218,7 +218,8 @@ internal sealed record BuildResult(
     IReadOnlyList<LeftOutProjects> LeftOut,
     IReadOnlyList<string>? GitChanges,
     string? Plot,
-    VerifyResult? Verify = null);
+    VerifyResult? Verify = null,
+    IReadOnlyList<string>? Tools = null);
 
 /// <summary>The result of <c>verify</c>.</summary>
 /// <param name="Feed">The local feed checked, from the config.</param>
@@ -235,7 +236,7 @@ internal sealed record VerifyResult(string Config, string Feed, int Libraries, i
         var failed = Packages.Where(check => !check.Ok).Select(check => check.Project).ToList();
         if (failed.Count != 0)
         {
-            throw new VerifyFailedException($"{failed.Count} of {Text.Count(Libraries, "library", "libraries")} missing or stale in the local feed: "
+            throw new VerifyFailedException($"{failed.Count} of {Text.Count(Libraries, "package")} missing or stale in the local feed: "
                 + $"{Text.Abbreviate(failed)}. Run '{LocalRunCli.CommandName} pack' to repack the config.");
         }
     }
@@ -272,12 +273,13 @@ internal sealed record ListResult(
 /// <param name="LatestVersion">The highest version <c>build</c> found on the NuGet sources (<c>status</c>); null in <c>list</c>, which never queries them.</param>
 /// <param name="Test">A test project, kept with <c>--tests</c>.</param>
 /// <param name="Packable">Whether it produces a package, so <c>pack</c> plans it (<see cref="ProjectNode.ProducesPackage"/>).</param>
+/// <param name="Tool">A .NET tool (<c>PackAsTool</c>): an executable <c>pack</c> plans and <c>up</c> runs only when named.</param>
 internal sealed record ListedProject(string Name, string PackageId, string Type, int Depth, string Version, string Path,
-    string? Solution, IReadOnlyList<string> Dependencies, string? LatestVersion, bool Test, bool Packable)
+    string? Solution, IReadOnlyList<string> Dependencies, string? LatestVersion, bool Test, bool Packable, bool Tool)
 {
     public static ListedProject Of(ProjectNode proj, int depth) =>
         new(proj.Name, proj.PackageIdOrName, proj.Type, depth, proj.Version.AsVersionString(), proj.Path, proj.SolutionPath,
-            proj.Dependencies, proj.LatestVersion?.AsVersionString(), proj.Test, proj.ProducesPackage);
+            proj.Dependencies, proj.LatestVersion?.AsVersionString(), proj.Test, proj.ProducesPackage, proj.Tool);
 }
 
 /// <summary>The result of <c>status</c>: what a config holds and the plan made from it, read from the files alone.</summary>

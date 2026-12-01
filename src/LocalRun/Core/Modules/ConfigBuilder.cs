@@ -246,12 +246,12 @@ public class ConfigBuilder
         if (libraries.Count == 0)
             return;
         if (found == 0)
-            logger.LogInformation("No library found on your sources: pack starts from the csproj versions");
+            logger.LogInformation("No package found on your sources: pack starts from the csproj versions");
         else if (found == libraries.Count)
-            logger.LogInformation("Latest versions found for all {Libraries}", Text.Count(found, "library", "libraries"));
+            logger.LogInformation("Latest versions found for all {Packages}", Text.Count(found, "package"));
         else
-            logger.LogInformation("Latest versions found for {Found} of {Count} libraries, the others start from their csproj version", found, libraries.Count);
-        logger.LogDebug("Fetched the latest versions of {Count} libraries in {ElapsedMs}ms", libraries.Count, stopwatch.ElapsedMilliseconds);
+            logger.LogInformation("Latest versions found for {Found} of {Count} packages, the others start from their csproj version", found, libraries.Count);
+        logger.LogDebug("Fetched the latest versions of {Count} packages in {ElapsedMs}ms", libraries.Count, stopwatch.ElapsedMilliseconds);
     }
 
     /// <summary>Projects looked up at once by <see cref="FetchLatestVersionsAsync"/>: enough to hide the latency of remote feeds.</summary>

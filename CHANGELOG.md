@@ -22,8 +22,20 @@ bumps the minor version, anything else the patch.
 - Hints, the way past a failure, get a line of their own after it, with a mark of their own: `»` on a terminal, `HINT`
   when redirected (`up`'s, and `pack` / `go`'s below). With `--json`, the error's `hint` holds it (null without one),
   apart from `message`.
+- .NET tools (`<PackAsTool>true</PackAsTool>`, read like `IsPackable`, from MSBuild where the csproj can't tell) are
+  packed: `pack` plans them after the libraries they use, under the plan's version, `build` looks up their latest
+  version and `verify` expects them in the feed. After a run, `go` prints a hint per tool packed, with the commands to
+  install that version from the feed; it never changes an installed tool itself. The config marks them `"Tool": true`,
+  `build` lists them on a `Tools` line (`tools` with `--json`), `list` shows their type as `tool` (`tool` with `--json`),
+  and `status` groups them as `tools`.
 
 ### Changed
+
+- `up` no longer runs the config's .NET tools by default, a tool being a command rather than a service: it prints
+  `Not running <tools> (dotnet tools: name one in --only to run it)`, and `up --only <tool>` still runs one.
+  `build`'s `Services` line and `services` no longer list them.
+- `verify` and `build`'s latest-version lookup count packages, not libraries, now that tools are among them:
+  `ok 7 of 7 packages up to date`, `Latest versions found for all 7 packages`. The JSON fields keep their names.
 
 - `pack` and `go` keep going past a project that fails to clean, restore or pack: what doesn't depend on it is still
   packed, and the projects depending on it, directly or not, are `skipped` (with `--json`, `skippedFor` names the failed

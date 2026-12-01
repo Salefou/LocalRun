@@ -140,6 +140,16 @@ public class LocalRunCliTests
     }
 
     [Fact]
+    public void ToolInstallHint_UninstallsThenInstallsThePackedVersion_FromTheFeed()
+    {
+        var tool = new LocalRun.Core.Modules.PackedPackage("Acme.Cli", NuGet.Versioning.NuGetVersion.Parse("1.2.0-local.3"), Tool: true);
+
+        Assert.Equal("To try Acme.Cli 1.2.0-local.3: 'dotnet tool uninstall -g Acme.Cli' if installed, then " +
+            "'dotnet tool install -g Acme.Cli --version 1.2.0-local.3 --add-source \"C:\\my feed\"' (or a tool manifest instead of -g).",
+            LocalRunCli.ToolInstallHint(tool, "C:\\my feed"));
+    }
+
+    [Fact]
     public void UpCommandLine_KeepsTheRunsOptions_AndEachExcludedNameOnce()
     {
         Assert.Equal("lrun up --config \"my configs/a.json\" --only A B --exclude C B --logs logs --stop-timeout 5",

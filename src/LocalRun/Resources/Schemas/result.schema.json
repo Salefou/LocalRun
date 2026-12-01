@@ -91,7 +91,8 @@
         "filters": { "description": "The filters given, as typed, or null.", "type": ["string", "null"] },
         "scanned": { "description": "Projects found, test projects and name collisions excluded.", "type": "integer" },
         "projects": { "$ref": "#/$defs/ProjectCounts" },
-        "services": { "description": "The executables kept.", "type": "array", "items": { "type": "string" } },
+        "services": { "description": "The executables kept that up runs: every one but the .NET tools.", "type": "array", "items": { "type": "string" } },
+        "tools": { "description": "The .NET tools kept (PackAsTool): pack plans them, up runs one only when named in --only.", "type": "array", "items": { "type": "string" } },
         "leftOut": { "type": "array", "items": { "$ref": "#/$defs/LeftOutProjects" } },
         "gitChanges": {
           "description": "With --git-changes, the projects found changed; else null.",
@@ -104,7 +105,7 @@
           "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/VerifyResult" }]
         }
       },
-      "required": ["config", "root", "localNuget", "filters", "scanned", "projects", "services", "leftOut", "gitChanges", "plot", "verify"],
+      "required": ["config", "root", "localNuget", "filters", "scanned", "projects", "services", "leftOut", "gitChanges", "plot", "verify", "tools"],
       "additionalProperties": false
     },
     "ProjectCounts": {
@@ -176,11 +177,15 @@
         },
         "test": { "description": "A test project, kept with --tests.", "type": "boolean" },
         "packable": {
-          "description": "Whether it produces a package, so pack plans it: a library unless IsPackable is false, a test project only when its csproj sets IsPackable true, never an executable.",
+          "description": "Whether it produces a package, so pack plans it: a library unless IsPackable is false, a test project only when its csproj sets IsPackable true, an executable only when it is a .NET tool.",
+          "type": "boolean"
+        },
+        "tool": {
+          "description": "A .NET tool: an executable with PackAsTool true. pack plans it; up runs it only when named in --only.",
           "type": "boolean"
         }
       },
-      "required": ["name", "packageId", "type", "depth", "version", "path", "solution", "dependencies", "latestVersion", "test", "packable"],
+      "required": ["name", "packageId", "type", "depth", "version", "path", "solution", "dependencies", "latestVersion", "test", "packable", "tool"],
       "additionalProperties": false
     },
     "StatusResult": {
@@ -284,7 +289,7 @@
       "properties": {
         "config": { "type": "string" },
         "feed": { "description": "The local feed checked, from the config.", "type": "string" },
-        "libraries": { "type": "integer" },
+        "libraries": { "description": "The packages expected: the projects producing one, .NET tools included (the name predates them).", "type": "integer" },
         "ok": { "type": "integer" },
         "missing": { "type": "integer" },
         "stale": { "type": "integer" },

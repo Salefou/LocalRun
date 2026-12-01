@@ -68,14 +68,14 @@ so you can **inspect or hand-edit** the plan between steps.
    each library's latest version on your NuGet sources and in the local feed (unless `--csproj`). The result
    is written in topological order to `localrun.config.json`.
 2. **`plot`** renders that graph as a self-contained interactive HTML page (no internet access needed).
-3. **`pack`** decides, for every library that produces a package, the version it will be packed as (executables are
-   left out, as `up` builds them from source, and so are libraries with `IsPackable` false and test projects): the config's version (the
+3. **`pack`** decides, for every library and .NET tool that produces a package, the version it will be packed as (other
+   executables are left out, as `up` builds them from source, and so are libraries with `IsPackable` false and test projects): the config's version (the
    latest one when recorded, else the csproj's), bumped, with your suffix and an iteration number that
    goes up each time you pack the same versions again. The plan is written to `repack.config.json`, then
    executed as `go` does. With `--dry-run`, it stops there, for you to review or edit the plan.
 4. **`go`** executes a plan: `dotnet restore` with the local feed added to your sources, then
    `dotnet pack --no-restore -o <feed>`, each project getting its planned version.
-5. **`up`** builds the executables of the config, then starts them all side by side, dependencies
+5. **`up`** builds the executables of the config (not its .NET tools, unless named), then starts them all side by side, dependencies
    first, until they exit or you press Ctrl+C (or run `lrun down` from another shell).
 
 ### The dependency graph
@@ -258,13 +258,13 @@ General form: `lrun <command> [options]`.
 
 Scan a directory tree and write its dependency graph to a config file. It prints what it scanned, what a
 filter kept, what it left out and why (name collisions, cycles, test projects), the executables `up` would
-start, and the config's path:
+start (then, on a line of their own, the .NET tools `pack` plans and `up` doesn't run), and the config's path:
 
 ```
 Scanned C:\…\samples\workspace: 11 projects in 5 solutions, 7 libraries and 4 executables
 --with-services added: LrSample.OrderGateway, LrSample.Pricing, LrSample.ReportCli, LrSample.Reports
 Kept 6 of 11 (--users-of LrSample.Pricing.Models, --deps-of LrSample.RiskService, --with-services)
-Latest versions found for all 3 libraries
+Latest versions found for all 3 packages
 Services: LrSample.RiskService, LrSample.OrderGateway, LrSample.ReportCli
 Config: C:\…\samples\.lrun\localrun.config.json
 Next: lrun pack
@@ -425,6 +425,18 @@ projects kept with `--tests`, unless their csproj sets `<IsPackable>true</IsPack
 users build them from source, as project references. The plan is written first, so a failed or surprising repack can be inspected. With
 `--dry-run`, `pack` stops there and prints the depths `go` would go through.
 
+**.NET tools** (`<PackAsTool>true</PackAsTool>`, read like `IsPackable`) are the executables `pack` does plan: a tool is
+meant to be a package, and trying a change to it, or to a library it uses, means installing it from the feed. It is
+packed after the libraries it uses, under the plan's version. `go` doesn't touch the installed tool: after a run, it
+prints a hint line per tool packed, from the package's own type, e.g.
+
+```
+HINT To try LrEdge.Tool 1.0.0-local.1: 'dotnet tool uninstall -g LrEdge.Tool' if installed, then 'dotnet tool install -g LrEdge.Tool --version 1.0.0-local.1 --add-source C:\Users\me\.localnuget' (or a tool manifest instead of -g).
+```
+
+Uninstall then install, because the planned prerelease sorts below an installed release, which `dotnet tool update`
+refuses on SDK 8. [`up`](#up) doesn't run tools unless named in `--only`.
+
 | Option | Default | Description |
 |---|---|---|
 | `--config <file>` | `.lrun/localrun.config.json` | Config file to read. |
@@ -521,7 +533,7 @@ printed. A plan written before 0.7.1 has no `DependsOn`: everything after a fail
 ### `verify`
 
 Check that the local feed holds an up-to-date package of every library of a config, so the services `up` starts get
-the code on disk. Only what [`pack`](#pack) plans is expected: executables (`up` builds them from source), libraries
+the code on disk. Only what [`pack`](#pack) plans is expected, .NET tools included: other executables (`up` builds them from source), libraries
 with `IsPackable` false and test projects are left out, and so are the projects the plan marks `NotPacked` (`go` found
 they produced no package; `build --verify` reads no plan). Each library is:
 
@@ -538,8 +550,8 @@ they produced no package; `build --verify` reads no plan). Each library is:
 [WRN] LrSample.Reports: no package in the local feed
 [WRN] LrSample.Logging: stale, the csproj version 2.3.1-beta is ahead of 2.1.1-local.1 in the feed
 [WRN] LrSample.Pricing: stale, Pricer.cs changed at 2026-11-07 10:02:31, after 1.4.1-local.2 was packed at 2026-11-07 09:40:12
-4 of 7 libraries up to date in C:\Users\you\.localnuget
-FAILED verify failed: 3 of 7 libraries missing or stale in the local feed: LrSample.Reports, LrSample.Logging, LrSample.Pricing. Run 'lrun pack' to repack the config.
+4 of 7 packages up to date in C:\Users\you\.localnuget
+FAILED verify failed: 3 of 7 packages missing or stale in the local feed: LrSample.Reports, LrSample.Logging, LrSample.Pricing. Run 'lrun pack' to repack the config.
 ```
 
 It exits `0` when every library is up to date, `6` otherwise (error code `verify-failed`; each library not up to date is
@@ -587,9 +599,9 @@ Plan: …\.lrun\repack.config.json, written 2026-11-21 10:45 (2 hours ago), 3 pa
   [the file](#localrunconfigjson--written-by-build)): when it ran, which `lrun`, the flags, the projects found changed
   with `--git-changes`, and each repository's branch and commit at that time. A config written by an older `lrun` has
   none of it: `status` says so and shows the rest.
-- Projects are grouped by solution, then libraries, executables and test projects (kept with `--tests`), each with its
-  depth (from 0, the order `go` packs in), its csproj version and the latest version `build` found. A library producing
-  no package is marked `(no package)`, a test project producing one `(packed)`.
+- Projects are grouped by solution, then libraries, executables, tools (.NET tools) and test projects (kept with
+  `--tests`), each with its depth (from 0, the order `go` packs in), its csproj version and the latest version `build`
+  found. A library or tool producing no package is marked `(no package)`, a test project producing one `(packed)`.
 - `Left out` lists what `build` left out and why: `test`, `filter`, `name-collision` (with the paths), `cycle` (with the
   projects kept without it).
 - A plan older than the config was made from an earlier one: `go` would pack that. `status` warns
@@ -610,7 +622,8 @@ It exits `0`, or `3` (`config-not-found`) without a config. With `--json`, the r
 ### `up`
 
 Run every project of type `executable` in the config **side by side**, like a local deployment of
-the services, as `docker compose up` does for containers:
+the services, as `docker compose up` does for containers. .NET tools (`PackAsTool`) are commands, not services: `up` runs
+one only when `--only` names it, and otherwise prints `Not running <tools> (dotnet tools: name one in --only to run it)`.
 
 1. **Build** each executable with `dotnet build`, one at a time, in dependency order. Executables
    sharing a project reference would otherwise build it concurrently and collide on its output. After a
@@ -679,7 +692,7 @@ is most likely the one you just changed: `up` hints right then to run it from yo
 |---|---|---|
 | `--config <file>` | `.lrun/localrun.config.json` | Config file to read. |
 | `--exclude <names…>` | — | Executables not to run. Typically the service you debug: start it from your IDE, and `up` starts all the others around it. Names must be executables of the config (exit code `2` otherwise, listing them). |
-| `--only <names…>` | — | Executables to run, leaving out the config's others. Same name rules as `--exclude`, which then removes from them. |
+| `--only <names…>` | — | Executables to run, leaving out the config's others. Same name rules as `--exclude`, which then removes from them. The way to run a .NET tool. |
 | `--logs <dir>` | `.lrun/logs` | Folder of the services' log files. |
 | `--stop-timeout <seconds>` | your [settings](#settings), else `10` | How long the processes get to exit after Ctrl+C before they are killed with their child processes. A whole number, `0` or more (`0` kills right away). |
 
@@ -917,9 +930,9 @@ step that wrote it.
 }
 ```
 
-A test project kept with `--tests` also has `"Test": true`. `"Packable"` appears only when it isn't the default: `false`
-for a library with `IsPackable` false, `true` for a test project whose csproj sets `IsPackable` true; `pack` plans the
-libraries producing a package. `pack`, `go` and `up` don't read `Build`.
+A test project kept with `--tests` also has `"Test": true`, a .NET tool (an executable with `PackAsTool` true) `"Tool":
+true`. `"Packable"` appears only when it isn't the default: `false` for a library or tool with `IsPackable` false, `true`
+for a test project whose csproj sets `IsPackable` true; `pack` plans the libraries and tools producing a package. `pack`, `go` and `up` don't read `Build`.
 
 `build` rewrites this file from scratch, so hand edits last until the next `build`. To leave a project
 out of a repack, run `build` again with a narrower selection (`--deps-of` the services you need,
@@ -1081,10 +1094,10 @@ Results:
 
 | Command | `result` |
 |---|---|
-| `build` | `config`, `root`, `localNuget`, `filters` (as typed, or `null`), `scanned` (projects found, without tests and name collisions), `projects` (`total`, `libraries`, `executables`), `services`, `leftOut` (see below), `gitChanges` (the changed projects, with `--git-changes`), `plot` (with `--plot`). |
-| `list` | `root`, `filters`, `scanned`, `counts` (`total`, `libraries`, `executables`), `projects` in dependency order: `name`, `packageId`, `type` (`library` / `executable`), `depth` (from 0), `version` (the csproj's), `path` (relative to the root), `solution` (full path, or `null`), `dependencies` (as in the config: listed or not), `latestVersion` (always `null`: `list` never queries the sources), `test` (a test project, with `--tests`), `packable` (whether it produces a package, so `pack` plans it); then `leftOut` and `gitChanges`, as for `build`. `written` is empty. |
+| `build` | `config`, `root`, `localNuget`, `filters` (as typed, or `null`), `scanned` (projects found, without tests and name collisions), `projects` (`total`, `libraries`, `executables`, tools counted as executables), `services` (the executables `up` runs), `tools` (the .NET tools: planned by `pack`, run by `up` only when named), `leftOut` (see below), `gitChanges` (the changed projects, with `--git-changes`), `plot` (with `--plot`). |
+| `list` | `root`, `filters`, `scanned`, `counts` (`total`, `libraries`, `executables`), `projects` in dependency order: `name`, `packageId`, `type` (`library` / `executable`), `depth` (from 0), `version` (the csproj's), `path` (relative to the root), `solution` (full path, or `null`), `dependencies` (as in the config: listed or not), `latestVersion` (always `null`: `list` never queries the sources), `test` (a test project, with `--tests`), `packable` (whether it produces a package, so `pack` plans it), `tool` (a .NET tool: `PackAsTool` true); then `leftOut` and `gitChanges`, as for `build`. `written` is empty. |
 | `status` | `config`, `written` (when the file was last written), `root`, `localNuget`, `build` (the config's `Build` in camelCase, or `null` for an older config), `counts`, `projects` as in `list` (with `latestVersion`), `plan` (`null` without one): `path`, `written`, `olderThanConfig`, `clean`, `packages` in packing order (`project`, `packageId`, `depth`, `from`, `to`); `running`: the `up` running with this config, as in `down`'s `up`, or `null`. `written` (the envelope's) is empty. |
-| `verify` | `config`, `feed`, `libraries`, `ok`, `missing`, `stale` (counts), `packages` in config order: `project`, `packageId`, `status` (`ok`, `missing`, `stale`), `reason` (for `stale`: `csproj-ahead` or `edited`), `csprojVersion`, `feedVersion` (the newest in the feed), `packedAt`, `editedFile` (relative to the project's folder) and `editedAt` (times in UTC). `build --verify` puts the same object under `verify` in its result. |
+| `verify` | `config`, `feed`, `libraries` (the packages expected, .NET tools included), `ok`, `missing`, `stale` (counts), `packages` in config order: `project`, `packageId`, `status` (`ok`, `missing`, `stale`), `reason` (for `stale`: `csproj-ahead` or `edited`), `csprojVersion`, `feedVersion` (the newest in the feed), `packedAt`, `editedFile` (relative to the project's folder) and `editedAt` (times in UTC). `build --verify` puts the same object under `verify` in its result. |
 | `pack`, `go` | `plan` (the repack config's path), `packed` (`false` with `--dry-run`, or when packing failed), `packages` in packing order: `project`, `packageId`, `depth`, `from`, `to`, `status`, `durationMs`, `failure`, `skippedFor`. `status` is `planned` (dry run), `packed`, `not-packed` (the pack succeeded but produced no package: warning `not-packed`), `failed`, or `skipped` (it depends on a failed project, directly or not: `skippedFor` names the failed ones, null otherwise). `durationMs` is the time in the project's `dotnet` commands. `failure` is `step` (`clean`, `restore`, `pack`), `exitCode`, `output`: the command's error lines, or its last lines when it printed none (at most 20), `errors`: those lines as data, each `code`, `message`, `file`, `line`, `column` and `project` (null when the line doesn't say; `project` is the one being built, maybe one the failing project references), at most 50, and `errorCount`, before that cap. MSBuild's summary repeats each error and a multi-targeted project reports it once per framework: `errors` holds it once. When no line is in MSBuild's format (a crash, a timeout), `errors` is empty: read `output`. |
 | `plot` | `plot`: the page's path. |
 | `settings` | `path`, `created`, `valid` (false when the commands reading the file would fail on it), `problem`. |

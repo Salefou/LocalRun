@@ -9,7 +9,8 @@ filter. The summary in `CLAUDE.md` is what must never break; this file is the wh
   an empty intersection only warns. Chosen deliberately (user feedback, 2026-10-24).
   `--with-services` then adds S's affected executables *with the libraries in between*:
   S ∪ (users-of(S) ∩ deps-of(executables among users-of(S))). The in-between libraries are on purpose
-  (user feedback): without them, a service consuming a library as a package keeps the old build.
+  (user feedback): without them, a service consuming a library as a package keeps the old build. .NET tools count as
+  executables there too (since 2026-12-01): a tool using S is added, and `pack` then packs it.
 - **`list`** (ROADMAP A1, user feedback, 2026-11-06): prints what `build` would keep with the same flags, through the same
   `ConfigBuilder.SelectProjects`, so the two can't drift; it writes nothing and never queries NuGet. It scans the tree
   rather than reading a config (usually filtered, maybe stale). A new `build` filter applies to both.

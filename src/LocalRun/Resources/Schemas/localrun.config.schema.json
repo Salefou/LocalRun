@@ -123,7 +123,11 @@
           "type": "boolean"
         },
         "Packable": {
-          "description": "Whether the project produces a package, only when it isn't the default: false for a library with <IsPackable> false (as MSBuild evaluates it, else the csproj), true for a test project whose csproj sets <IsPackable> true. pack plans the libraries producing a package, never an executable; verify expects only those.",
+          "description": "Whether the project produces a package, only when it isn't the default: false for a library with <IsPackable> false (as MSBuild evaluates it, else the csproj), true for a test project whose csproj sets <IsPackable> true. pack plans the libraries producing a package, and the .NET tools; verify expects only those.",
+          "type": "boolean"
+        },
+        "Tool": {
+          "description": "A .NET tool: an executable with <PackAsTool> true (as MSBuild evaluates it, else the csproj). pack plans it like a library; up runs it only when named in --only. Absent when false.",
           "type": "boolean"
         },
         "Version": {
@@ -131,7 +135,7 @@
           "$ref": "#/$defs/ProjectVersion"
         },
         "LatestVersion": {
-          "description": "The highest version on the project's NuGet sources and the local feed; pack starts from it. Absent with build --csproj, for a project producing no package (an executable, Packable false, a test project), or when none was found.",
+          "description": "The highest version on the project's NuGet sources and the local feed; pack starts from it. Absent with build --csproj, for a project producing no package (an executable other than a tool, Packable false, a test project), or when none was found.",
           "$ref": "#/$defs/ProjectVersion"
         },
         "Dependencies": {

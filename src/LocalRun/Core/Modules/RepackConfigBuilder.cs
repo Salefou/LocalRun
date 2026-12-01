@@ -28,9 +28,10 @@ internal class RepackConfigBuilder
     }
 
     /// <summary>
-    /// Plans the libraries of the config that produce a package (<see cref="ProjectNode.ProducesPackage"/>). Executables
-    /// are left out: nothing consumes them as packages, <c>up</c> builds them from source, and packing them could only fail
-    /// (native AOT, test harnesses) or be refused (Web SDK). So are libraries with <c>IsPackable</c> false and test
+    /// Plans the libraries and tools of the config that produce a package (<see cref="ProjectNode.ProducesPackage"/>). Other
+    /// executables are left out: nothing consumes them as packages, <c>up</c> builds them from source, and packing them could
+    /// only fail (native AOT, test harnesses) or be refused (Web SDK). A tool (<c>PackAsTool</c>) is packed on purpose, after
+    /// the libraries it uses (user feedback, 2026-12-01). So are libraries with <c>IsPackable</c> false and test
     /// projects: the SDK packs nothing for them, their users build them from source as project references.
     /// </summary>
     public Task<RepackConfig> BuildRepackConfig(LocalRunConfig fullConfig, RepackOptions repackOptions)
@@ -161,13 +162,13 @@ internal class RepackConfigBuilder
         return result;
     }
 
-    /// <summary>The config without its executables (a copy: the caller's config is left as read).</summary>
+    /// <summary>The config without its services: its libraries and tools (a copy: the caller's config is left as read).</summary>
     internal static LocalRunConfig LibrariesOf(LocalRunConfig config) => new()
     {
         SchemaVersion = config.SchemaVersion,
         RootPath = config.RootPath,
         LocalNugetPath = config.LocalNugetPath,
-        Projects = [.. config.Projects.Where(proj => proj.Type != "executable")],
+        Projects = [.. config.Projects.Where(proj => !proj.IsService)],
         Build = config.Build,
     };
 
@@ -186,7 +187,7 @@ internal class RepackConfigBuilder
     {
         if (plan.Count == 0)
         {
-            logger.LogWarning(DiagnosticEvents.EmptySelection, "Nothing to pack: the config holds no library producing a package.");
+            logger.LogWarning(DiagnosticEvents.EmptySelection, "Nothing to pack: the config holds no library or tool producing a package.");
             return;
         }
         var (common, commonCount, others) = VersionChanges.Summarize(plan, Terminal.Arrow);

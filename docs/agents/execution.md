@@ -37,6 +37,16 @@ why.
   hint names the option, not a command line: the plan doesn't record which `build` made the config, by design ("files
   say what is, not how it was reached", CLAUDE.md; recording the command lines in the plan was rejected for it). The
   plan is written back as after any failure.
+- **.NET tools: packed, not installed, not run** (user feedback, 2026-12-01): `go` packs a tool like a
+  library (planned by `pack`, `docs/agents/versioning.md`). `MoveToFeed` reads each package's type: a `DotnetTool`
+  package goes into `RepackExecutor.PackedTools`, so the hint covers a tool `build` couldn't tell (`PackAsTool` in a
+  `$(…)`), without a field in the plan. After a successful run only (a failure has its own hint), the CLI logs one
+  `LogEvents.Hint` line per tool packed (`LocalRunCli.ToolInstallHint`): uninstall, then install the planned version from
+  the feed, as `scripts/install-tools.ps1` does, since `dotnet tool update` refuses the planned prerelease below an
+  installed release on SDK 8. `lrun` never runs `dotnet tool` itself: an installed tool (global or a manifest's) is the
+  user's to change. `up` runs a tool only when `--only` names it (`ProjectNode.IsService`, `RunProcessor.PlanRun`): most
+  exit at once without arguments; without `--only` it logs `Not running <tools> (dotnet tools: …)`. `--exclude` accepts
+  a tool's name (no error, nothing to leave out by default).
 - **Solution properties**: every `dotnet` command of `go` and `up` gets `SolutionProperties.Arguments` (`SolutionDir`
   etc. of the project's solution, `ProjectRepack.SolutionPath` / `ProjectNode.SolutionPath`), since projects are built
   alone: an `OutputPath` of `$(SolutionDir)\bin\…` otherwise lands at the drive root (`C:\bin`). Reported 2026-10-26.
