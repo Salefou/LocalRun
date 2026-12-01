@@ -7,6 +7,13 @@ bumps the minor version, anything else the patch.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-01
+
+`pack` and `go` keep going past a project that fails, and every failure hints the way past it: an `--exclude` for
+`build` (new) or for `up`. .NET tools are packed like libraries; `up` runs one only when `--only` names it.
+`pack --verify` / `go --verify` check the feed in the same run, and `changelog --breaking-only` says whether anything
+that worked before needs changing.
+
 ### Added
 
 - `build --exclude <names…>` (and `list --exclude`) leaves the given projects out, after the other filters: a sample or
@@ -403,7 +410,8 @@ The tool was used from source before 0.1.0, under other names: the tool `localru
 fields were removed (configs holding them still load). Local builds installed before 0.1.0 are versioned
 `1.0.0-local-…`, which sorts above 0.1.0: run `dotnet tool uninstall -g LocalRun` once before installing a release.
 
-[Unreleased]: https://github.com/Salefou/LocalRun/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Salefou/LocalRun/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Salefou/LocalRun/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Salefou/LocalRun/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Salefou/LocalRun/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/Salefou/LocalRun/compare/v0.5.0...v0.5.1
