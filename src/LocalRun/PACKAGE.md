@@ -40,6 +40,6 @@ streams one event per line) and `--strict` (fail with exit code 5 when the resul
 tell a missing input (3) from a build error (4). `lrun help --json` describes every command, option and code as data,
 and `lrun schema config|repack|result|settings` prints the JSON Schema of each file. `lrun help --agent` prints
 instructions to paste into an agent's `AGENTS.md` or `CLAUDE.md`; after an upgrade, `lrun changelog --since` says what
-changed.
+changed (`--breaking-only`: whether anything needs updating).
 
 Full documentation, versioning rules and known limitations: https://github.com/Salefou/LocalRun#readme
