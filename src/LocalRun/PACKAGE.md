@@ -27,6 +27,8 @@ lrun pack --patch --suffix dev                                                 #
 lrun up                                                                        # build and run the services; Ctrl+C stops them
 ```
 
+`lrun pack --configuration Debug` packs Debug builds, to step into a library's code from the service you debug.
+
 When something doesn't work, `lrun doctor` checks the setup (SDK, local feed, NuGet sources, git) and says what to fix.
 `lrun list --users-of X` shows what uses X without writing anything, and `lrun verify` whether the local feed holds an
 up-to-date package of every library it packs. `lrun status` shows what the config holds and whether `up` is running; `lrun down`

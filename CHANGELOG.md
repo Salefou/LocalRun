@@ -7,6 +7,12 @@ bumps the minor version, anything else the patch.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-10
+
+`pack --configuration Debug` packs Debug builds, to step into a library's code from the service you debug.
+`build --git-changes` keeps going when git can't be loaded, and `up` no longer warns about `dotnet run`'s launch
+settings line.
+
 ### Added
 
 - `pack --configuration <name>` packs with that build configuration, e.g. `Debug` to step into a library's code from a
@@ -424,7 +430,8 @@ The tool was used from source before 0.1.0, under other names: the tool `localru
 fields were removed (configs holding them still load). Local builds installed before 0.1.0 are versioned
 `1.0.0-local-…`, which sorts above 0.1.0: run `dotnet tool uninstall -g LocalRun` once before installing a release.
 
-[Unreleased]: https://github.com/Salefou/LocalRun/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/Salefou/LocalRun/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/Salefou/LocalRun/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Salefou/LocalRun/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Salefou/LocalRun/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Salefou/LocalRun/compare/v0.5.1...v0.6.0
