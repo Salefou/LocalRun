@@ -52,6 +52,9 @@ public static class DiagnosticEvents
     public static readonly EventId UnknownConfigField = Code(109, "unknown-config-field", strict: true,
         "A config file holds fields this lrun doesn't know (a typo, or a field of another version): they are ignored.");
 
+    public static readonly EventId GitChangesUnavailable = Code(110, "git-changes-unavailable", strict: true,
+        "--git-changes: git could not be loaded, so every project in a git repository counts as changed: the filter narrowed nothing there.");
+
     // Expected or by design: reported, never failing
 
     public static readonly EventId EmptySelection = Code(120, "empty-selection", strict: false,
