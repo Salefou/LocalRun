@@ -25,12 +25,37 @@ public static class GitChangeDetector
     /// marks every project of that repository. Compares with the last fetch: nothing is fetched.
     /// </summary>
     /// <param name="projects">Every scanned project, as its name and the full path of its .csproj.</param>
-    public static List<string> FindChangedProjects(IEnumerable<(string Name, string CsprojPath)> projects)
+    public static List<string> FindChangedProjects(IEnumerable<(string Name, string CsprojPath)> projects) =>
+        FindChangedProjects(projects, Repository.Discover);
+
+    /// <param name="discover">Finds the git folder holding a folder (<see cref="Repository.Discover"/>); a test seam.</param>
+    internal static List<string> FindChangedProjects(IEnumerable<(string Name, string CsprojPath)> projects, Func<string, string?> discover)
     {
         var changed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var notInGit = new List<string>();
 
-        var byRepository = projects.GroupBy(project => Repository.Discover(Path.GetDirectoryName(project.CsprojPath)));
+        List<IGrouping<string?, (string Name, string CsprojPath)>> byRepository;
+        try
+        {
+            byRepository = [.. projects.GroupBy(project => discover(Path.GetDirectoryName(project.CsprojPath)!))];
+        }
+        catch (Exception ex) when (ex is TypeInitializationException or DllNotFoundException)
+        {
+            // git itself can't be loaded (its native library, e.g. under a path longer than Windows allows): nothing can
+            // tell what changed, so every project of a repository counts as changed, the ones outside git as usual
+            string reason = (ex as TypeInitializationException)?.InnerException?.Message ?? ex.Message;
+            logger.LogDebug(ex, "Loading git failed");
+            byRepository = [.. projects.GroupBy(project => FindGitFolder(Path.GetDirectoryName(project.CsprojPath)!))];
+            var inGit = byRepository.Where(group => group.Key != null).SelectMany(group => group).Select(project => project.Name).ToList();
+            if (inGit.Count != 0)
+            {
+                logger.LogWarning(DiagnosticEvents.GitChangesUnavailable, "Could not load git, so --git-changes counts every project of a repository as changed ({Error}): {Projects}",
+                    reason, Text.Abbreviate(inGit.Order(StringComparer.OrdinalIgnoreCase).ToList()));
+                changed.UnionWith(inGit);
+            }
+            byRepository = [.. byRepository.Where(group => group.Key == null)];
+        }
+
         foreach (var repoProjects in byRepository)
         {
             if (repoProjects.Key == null)
@@ -48,6 +73,21 @@ public static class GitChangeDetector
             changed.UnionWith(notInGit);
         }
         return [.. changed.Order(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>
+    /// The nearest folder at or above <paramref name="folder"/> holding a <c>.git</c> folder or file (a worktree or a
+    /// submodule), without git: what tells a repository apart when git can't be loaded.
+    /// </summary>
+    internal static string? FindGitFolder(string folder)
+    {
+        for (var dir = new DirectoryInfo(folder); dir != null; dir = dir.Parent)
+        {
+            string git = Path.Combine(dir.FullName, ".git");
+            if (Directory.Exists(git) || File.Exists(git))
+                return git;
+        }
+        return null;
     }
 
     private static IEnumerable<string> FindChangedInRepository(string gitDir, List<(string Name, string CsprojPath)> projects)

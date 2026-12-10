@@ -1146,6 +1146,7 @@ Each warning and error has a code, reported in the JSON `diagnostics`. Branch on
 | `package-version-override` | A csproj sets `PackageVersion`, which overrides the planned version. | fails |
 | `packages-folder-unknown` | A global packages folder is unknown: an iteration number may be reused. | fails |
 | `unknown-config-field` | A config file read holds fields this `lrun` doesn't know (a typo in a hand edit, or a field of another version): they are ignored. The message gives their paths (`$.Projects[3].Depht`). | fails |
+| `git-changes-unavailable` | `--git-changes`: git could not be loaded (its native library), so every project in a git repository counts as changed: the filter narrowed nothing there. | fails |
 | `empty-selection` | Nothing to do: no project kept, nothing to pack, no executable to run. The command succeeds. | — |
 | `no-solution` | A project no solution references: its commands get no `$(SolutionDir)`. | — |
 | `csproj-ahead-of-latest` | The csproj version is ahead of the latest on the sources: `pack` starts from it. | — |

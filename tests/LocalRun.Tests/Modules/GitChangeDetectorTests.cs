@@ -2,6 +2,7 @@ namespace LocalRun.Tests.Modules;
 
 using LibGit2Sharp;
 using LocalRun.Core.Modules;
+using LocalRun.Logger;
 
 public class GitChangeDetectorTests
 {
@@ -128,6 +129,51 @@ public class GitChangeDetectorTests
         repo.Repo.Reset(ResetMode.Hard, old);
 
         Assert.Empty(GitChangeDetector.FindChangedProjects(repo.Projects));
+    }
+
+    [Fact]
+    public void GitThatCannotLoad_CountsEveryProjectAsChanged_WithAStrictWarningForThoseInARepository()
+    {
+        using var repo = new TempRepo();
+        string folder = Directory.CreateTempSubdirectory("localrun-nogit-").FullName;
+        var notLoaded = new TypeInitializationException("LibGit2Sharp.Core.NativeMethods",
+            new DllNotFoundException("Unable to load DLL 'git2': The filename or extension is too long."));
+        try
+        {
+            var changed = GitChangeDetector.FindChangedProjects([.. repo.Projects, ("Loose", Path.Combine(folder, "Loose.csproj"))],
+                _ => throw notLoaded);
+
+            Assert.Equal(["A", "B", "Loose"], changed);
+            var unavailable = Assert.Single(Log.Diagnostics, diagnostic => diagnostic.Code == "git-changes-unavailable"
+                && diagnostic.Message.Contains("The filename or extension is too long"));
+            Assert.Contains("A, B", unavailable.Message);
+            Assert.DoesNotContain("Loose", unavailable.Message);
+            Assert.Contains("git-changes-unavailable", DiagnosticEvents.Strict);
+            Assert.Contains(Log.Diagnostics, diagnostic => diagnostic.Code == "not-in-git" && diagnostic.Message.Contains("Loose"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FindGitFolder_FindsTheRepositoryAbove_OrAWorktreeFile()
+    {
+        using var repo = new TempRepo();
+        Assert.Equal(Path.Combine(repo.Root, ".git"), GitChangeDetector.FindGitFolder(Path.Combine(repo.Root, "A")));
+
+        string worktree = Directory.CreateTempSubdirectory("localrun-worktree-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(worktree, ".git"), "gitdir: elsewhere");
+            Directory.CreateDirectory(Path.Combine(worktree, "src"));
+            Assert.Equal(Path.Combine(worktree, ".git"), GitChangeDetector.FindGitFolder(Path.Combine(worktree, "src")));
+        }
+        finally
+        {
+            Directory.Delete(worktree, recursive: true);
+        }
     }
 
     [Fact]

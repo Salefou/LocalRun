@@ -21,7 +21,10 @@ filter. The summary in `CLAUDE.md` is what must never break; this file is the wh
   rule: **when unsure, keep more** (no base, unreadable repo, not in git → changed, with a warning),
   since extra projects are easy to delete from the config/plot. The tool never fetches (the README tells
   users to run `git fetch` themselves). This rule is about `GitChangeDetector`, not you: fetching while you
-  work is expected.
+  work is expected. When git itself can't be loaded (its native library, e.g. under a path longer than Windows
+  allows), a `.git` folder or file found walking up tells the repositories apart: their projects all count as changed,
+  with `git-changes-unavailable`, **strict** unlike the other git fallbacks (user feedback, 2026-11-22: the filter
+  narrowed nothing, a check run should know); projects outside git keep `not-in-git`.
 - **`--exclude`** (ROADMAP item 9, user feedback, 2026-11-21/24): `DependencyGraph.Exclude` removes the named projects
   after `Retain` (the other filters see the full graph) and before `RemoveCycles` (excluding a member may break a
   cycle). Names are checked against the full graph like the other filters (unknown or collided → exit 2); one a filter

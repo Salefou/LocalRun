@@ -36,7 +36,7 @@ everyone is "Before 1.0".
 | 9, Failures suggest the way out | Getting past a project that can't build: `up` / `go` hints, `build --exclude` | Shipped in 0.7.1. Related: `up --exclude`, A2 |
 | 10, Packed under another version | Repositories versioned from git tags (MinVer): the plan's version kept, or the real one reported | Shipped core (check, MinVer override); the csproj `1.0.0` of such projects open. Related: 5 (`verify`) |
 | 11, Plan only what produces a package | Non-packable libraries and test projects no longer planned, counted or expected by `verify` | Shipped (`Packable`, `not-packed`) |
-| 12, First-run trial leftovers | `--git-changes` without git, "latest" of a stranger's package, pinned consumers, test detection | Each open. Related: A10 |
+| 12, First-run trial leftovers | "Latest" of a stranger's package, pinned consumers, test detection | Each open. Related: A10 |
 | Solution filters | Selecting by solution rather than by project | 1.0 blocker unless it is a new flag |
 | MCP server | Agents calling `lrun` as tools | Builds on 3 and A1–A4; conflicts with "Non-interactive CLI": ask first |
 
@@ -319,10 +319,6 @@ Decided (user feedback, 2026-11-21):
 ### 12. First-run trial leftovers **(user, 2026-11-21)**
 
 Smaller findings of the same runs on Serilog and OpenTelemetry, each to settle when it is picked up:
-- **`--git-changes` when git can't be loaded**: since #64, `build` warns `git-unavailable` and goes on when it can't
-  record the repositories' HEADs, but `build --git-changes` still fails (`GitChangeDetector` opens the repositories
-  outside its error handling). Proposed, to confirm: apply "when unsure, keep more", every project of a repository git
-  can't read counts as changed, with the `git-unavailable` warning (not strict, like the selection's other fallbacks).
 - **"Latest" found under someone else's package**: `build` looks up each library's latest version by package id across
   the sources, so a generic id finds a stranger's package on nuget.org (`TestApp` 1.0.1, `ConsoleDemo` 1.0.0, harmless
   since executables aren't looked up any more). For a library with a generic id it gives a wrong base. Open: match on

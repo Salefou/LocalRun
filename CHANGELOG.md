@@ -13,6 +13,12 @@ bumps the minor version, anything else the patch.
   service you debug. It goes into the plan (`Configuration` in `repack.config.json`), so `go` packs with it too, and
   `status` shows it. `verify` ignores it: a package packed with another configuration isn't stale.
 
+### Fixed
+
+- `build --git-changes` (and `list`) no longer fails when git can't be loaded (its native library, e.g. with the tool
+  installed under a path longer than Windows allows): every project in a git repository counts as changed, with a new
+  `git-changes-unavailable` warning, which `--strict` fails on since the filter narrowed nothing there.
+
 ## [0.7.1] - 2026-12-01
 
 `pack` and `go` keep going past a project that fails, and every failure hints the way past it: an `--exclude` for
