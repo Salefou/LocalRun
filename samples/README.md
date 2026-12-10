@@ -292,6 +292,12 @@ Variations worth trying:
   having nothing left to run. With `--json`, the four skipped ones have `"skippedFor": ["LrSample.Primitives"]`. Delete
   both files afterwards.
 - After a reset, `lrun pack --patch --suffix dev --clean` runs `dotnet clean` first (nothing more is printed).
+- **A Debug chain over a Release platform**: after a reset, `lrun build --root workspace --local-nuget .feed` and
+  `lrun pack` (Release, `local.1`); then `lrun build --root workspace --local-nuget .feed --users-of LrSample.Primitives
+  --deps-of LrSample.OrderGateway` and `lrun pack --configuration Debug` end with `ok Packed 4 projects (Debug) in …`.
+  The plan holds `"Configuration": "Debug"`, `lrun status` ends its `Plan:` line with `, Debug build`, and the
+  `lib/net8.0/LrSample.Logging.dll` of `LrSample.Logging.2.3.1-local.2.nupkg` is the one in `obj\Debug\net8.0`. A full
+  `lrun build` then `lrun verify`: `7 of 7 packages up to date`, exit code 0 (the configuration doesn't count).
 - **A service failing at startup**: occupy RiskService's port from another PowerShell window first:
 
   ```powershell

@@ -55,6 +55,10 @@ internal partial class RepackOptionsParser
         // shadow the official 1.4.3 once it is published, since NuGet never downloads a cached version again
         suffix ??= defaultSuffix ?? DefaultSuffix;
 
+        string? configuration = args.Value("--configuration");
+        if (configuration != null && !ConfigurationRegex().IsMatch(configuration))
+            throw new UsageException($"Invalid '--configuration' value '{configuration}': use letters, digits, '_', '-' and '.' (e.g. 'Debug', 'Release').");
+
         return new RepackOptions()
         {
             BumpOptions = new BumpOptions()
@@ -63,6 +67,7 @@ internal partial class RepackOptionsParser
                 Suffix = suffix,
             },
             CleanBeforeRestore = args.Flag("--clean"),
+            Configuration = configuration,
         };
     }
 
@@ -75,5 +80,9 @@ internal partial class RepackOptionsParser
     // SemVer 2 prerelease identifiers: non-empty [0-9A-Za-z-] parts separated by dots
     [GeneratedRegex(@"^[0-9A-Za-z][0-9A-Za-z-]*(\.[0-9A-Za-z-]+)*$")]
     private static partial Regex PrereleaseLabelRegex();
+
+    // An MSBuild configuration name, kept to what needs no quoting on a dotnet command line
+    [GeneratedRegex(@"^[0-9A-Za-z_][0-9A-Za-z_.-]*$")]
+    private static partial Regex ConfigurationRegex();
 }
 

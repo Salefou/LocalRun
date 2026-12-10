@@ -24,6 +24,26 @@ public class RepackOptionsParserTests
     }
 
     [Fact]
+    public void Configuration_IsNullByDefault_AndReadWhenGiven()
+    {
+        Assert.Null(Parse().Configuration);
+        Assert.Equal("Debug", Parse("--configuration", "Debug").Configuration);
+        Assert.Equal("Debug_Local.2", Parse("--configuration", "Debug_Local.2").Configuration);
+    }
+
+    [Theory]
+    [InlineData("Debug Local")]
+    [InlineData("Debug\"")]
+    [InlineData("-Debug")]
+    [InlineData("Debug;Release")]
+    public void Configuration_NeedingQuoting_IsRefused(string configuration)
+    {
+        var ex = Assert.Throws<UsageException>(() => Parse("--configuration", configuration));
+
+        Assert.Contains("--configuration", ex.Message);
+    }
+
+    [Fact]
     public void Remote_IsRejectedWithAPointer()
     {
         var ex = Assert.Throws<UsageException>(() => Parse("--patch", "--remote"));

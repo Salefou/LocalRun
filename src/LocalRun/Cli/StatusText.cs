@@ -130,8 +130,9 @@ internal static class StatusText
             logger.LogInformation("Plan: none ('{Command} pack --dry-run' writes one)", LocalRunCli.CommandName);
             return;
         }
-        logger.LogInformation("Plan: {Path}, written {Time} ({Age}), {Packages}{Clean}", plan.Path, Stamp(plan.Written),
-            Text.Age(now - plan.Written), Text.Count(plan.Packages.Count, "package"), plan.Clean ? ", cleaning first" : "");
+        logger.LogInformation("Plan: {Path}, written {Time} ({Age}), {Packages}{Configuration}{Clean}", plan.Path, Stamp(plan.Written),
+            Text.Age(now - plan.Written), Text.Count(plan.Packages.Count, "package"),
+            plan.Configuration is { } configuration ? $", {configuration} build" : "", plan.Clean ? ", cleaning first" : "");
         if (plan.OlderThanConfig)
         {
             logger.LogWarning(DiagnosticEvents.PlanOlderThanConfig, "The plan is older than the config: it was made from an earlier " +

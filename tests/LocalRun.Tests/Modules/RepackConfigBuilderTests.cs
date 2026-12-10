@@ -54,6 +54,19 @@ public sealed class RepackConfigBuilderTests : IDisposable
         Assert.Equal(2, config.Projects.Count);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Debug")]
+    public async Task TheConfiguration_GoesIntoThePlan(string? configuration)
+    {
+        var config = new LocalRunConfig { RootPath = root, LocalNugetPath = Feed, Projects = [Project("Lib", "1.4.2")] };
+
+        var repackConfig = await new RepackConfigBuilder(_ => Cache).BuildRepackConfig(config,
+            new RepackOptions { BumpOptions = new BumpOptions { Suffix = "local" }, CleanBeforeRestore = false, Configuration = configuration });
+
+        Assert.Equal(configuration, repackConfig.Configuration);
+    }
+
     [Fact]
     public async Task Tools_ArePlanned_AfterTheLibrariesTheyUse_ServicesStillLeftOut()
     {

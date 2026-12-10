@@ -130,6 +130,8 @@ internal static class CommandCatalog
             OptionInfo.One("--suffix", "<text>", "Set the prerelease label, without the dash (default: your settings, else local; e.g., " +
                 "'dev', 'beta.2'). An iteration number follows it: 1.4.3-dev.1, then .2 when packed again."),
             OptionInfo.Flag("--clean", "Clean projects before restoring them."),
+            OptionInfo.One("--configuration", "<name>", "Build configuration to pack with, e.g. Debug to step into the packages' " +
+                "code (default: dotnet pack's, Release). Written into the plan, so go packs with it too; verify ignores it."),
             OptionInfo.Flag("--dry-run", "Only write the plan and print what would run; 'go' runs it later."),
             OptionInfo.Flag("--verify", "Once packed, check the local feed against the config, as 'verify' does."),
         ]),

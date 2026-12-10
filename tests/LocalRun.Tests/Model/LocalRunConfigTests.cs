@@ -30,6 +30,18 @@ public class LocalRunConfigTests
     }
 
     [Fact]
+    public void ThePlanConfiguration_RoundTrips_AndIsAbsentByDefault()
+    {
+        Assert.DoesNotContain("Configuration",
+            JsonSerializer.Serialize(new RepackConfig { LocalNugetPath = "feed", RepackTrees = [], Clean = false }));
+
+        string json = JsonSerializer.Serialize(new RepackConfig { LocalNugetPath = "feed", RepackTrees = [], Clean = false, Configuration = "Debug" });
+
+        Assert.Equal("Debug", JsonSerializer.Deserialize<RepackConfig>(json)!.Configuration);
+        Assert.Null(JsonSerializer.Deserialize<RepackConfig>("""{"LocalNugetPath":"feed","RepackTrees":[],"Clean":false}""")!.Configuration);
+    }
+
+    [Fact]
     public void TheBuildRecord_RoundTrips_AndIsAbsentFromOlderConfigs()
     {
         var config = new LocalRunConfig

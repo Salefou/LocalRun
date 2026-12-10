@@ -47,6 +47,16 @@ why.
   user's to change. `up` runs a tool only when `--only` names it (`ProjectNode.IsService`, `RunProcessor.PlanRun`): most
   exit at once without arguments; without `--only` it logs `Not running <tools> (dotnet tools: …)`. `--exclude` accepts
   a tool's name (no error, nothing to leave out by default).
+- **Build configuration** (user feedback, 2026-12-10): `pack --configuration <name>` writes `Configuration` into the plan
+  (absent without it), and `go` gives `clean` and `pack` `-c <name>`, `restore` `-p:Configuration=<name>` (no `-c` there;
+  a package reference conditioned on the configuration then restores as packed): `ConfigurationArguments`. Without it,
+  dotnet's defaults stay (Release for `pack` on SDK 8, while `up` builds Debug). The use case is stepping into a
+  library's code: the user packs the chain from that library to the service Debug, and runs the service from the IDE, so
+  `up` has no such option, on purpose. A named option, not a `-p:` pass-through to `dotnet pack`: arbitrary global
+  properties reach project references (the `PackageVersion` trap above; `-p:Version` would override the plan), the plan
+  would have to record a command line to replay ("files say what is", CLAUDE.md), and `lrun` could neither check nor
+  describe them. A second property needed later gets a named option too. The name is limited to letters, digits, `_`,
+  `-`, `.` (no quoting on the command line).
 - **Solution properties**: every `dotnet` command of `go` and `up` gets `SolutionProperties.Arguments` (`SolutionDir`
   etc. of the project's solution, `ProjectRepack.SolutionPath` / `ProjectNode.SolutionPath`), since projects are built
   alone: an `OutputPath` of `$(SolutionDir)\bin\…` otherwise lands at the drive root (`C:\bin`). Reported 2026-10-26.

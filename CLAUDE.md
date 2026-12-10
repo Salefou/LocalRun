@@ -145,6 +145,8 @@ changes, update its file and its summary here together.
     `packed-version-differs` (not strict) and is written back into the plan; no package at all is `not-packed` (warning,
     not strict), marked `NotPacked` in the plan.
   - Every `dotnet` command of `go` and `up` gets `SolutionProperties.Arguments`.
+  - `pack --configuration` goes into the plan; `go` passes it (`-c`, restore `-p:Configuration`). A named option, never a
+    `-p:` pass-through to `dotnet` (global properties reach project references). `up` has none, on purpose.
   - `go` (and `pack`) keep going past a failed project; what depends on it (`DependsOn` in the plan, transitively) is
     `skipped` with `skippedFor`, never packed. Exit 4, then `add '--exclude <failed>' to your 'lrun build'`, none when
     nothing else would pack. A plan without `DependsOn` skips everything after a failing depth.
@@ -166,7 +168,7 @@ changes, update its file and its summary here together.
   - `doctor` never fixes anything; its check names are a contract like codes.
   - `verify` (and `build` / `pack` / `go --verify`, same check) covers the libraries and tools producing a package, less
     those the plan marks `NotPacked`; `package-missing` /
-    `package-stale` are not strict, `verify` fails itself (exit 6).
+    `package-stale` are not strict, `verify` fails itself (exit 6). The pack configuration never makes a package stale.
 - **User settings** (`docs/agents/settings.md`): before changing `UserSettings` or which command reads a setting.
   - Command line > settings > built-in default. Paths absolute or `~`-prefixed, unknown keys fail.
   - Tests and hand testing set `LOCALRUN_SETTINGS`: never touch the real file.

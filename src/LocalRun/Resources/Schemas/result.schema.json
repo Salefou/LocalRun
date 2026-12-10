@@ -263,6 +263,10 @@
           "type": "boolean"
         },
         "clean": { "description": "Whether go cleans the projects before restoring them (pack --clean).", "type": "boolean" },
+        "configuration": {
+          "description": "The build configuration go packs with (pack --configuration); absent for dotnet pack's default.",
+          "type": "string"
+        },
         "packages": {
           "description": "In the order go packs them: by depth, then by name.",
           "type": "array",

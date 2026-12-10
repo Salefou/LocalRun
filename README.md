@@ -446,12 +446,14 @@ refuses on SDK 8. [`up`](#up) doesn't run tools unless named in `--only`.
 | `--next` | — | Continue a prerelease: `1.5.0-alpha.9` → `1.5.0-alpha.10` (with `--suffix alpha`). A release, or a prerelease whose label sorts above the new one, is patch-bumped instead: `1.4.2` → `1.4.3-alpha.1`. |
 | `--alpha` | — | Shorthand for `--next --suffix alpha`. Cannot be combined with another bump or `--suffix`. |
 | `--clean` | off | Make `go` run `dotnet clean` before restoring. |
+| `--configuration <name>` | `dotnet pack`'s (Release) | Build configuration to pack with, written into the plan so `go` uses it too. `Debug` lets you step into a library's code from a service you debug, with nothing optimized away. Letters, digits, `_`, `-` and `.`. [`verify`](#verify) ignores it. |
 | `--dry-run` | off | Only write the plan and print what would run. Run it later with `go`, edited or not. |
 | `--verify` | off | Once packed, check the local feed against the config, as [`verify`](#verify) does: exit code `6` when a package is missing or stale. Not with `--dry-run` (exit code `2`). |
 
 ```sh
 lrun pack --patch --suffix dev             # plan and pack
 lrun pack --patch --suffix dev --dry-run   # write the plan, review or edit it, then `lrun go`
+lrun build --users-of Lib --deps-of Service && lrun pack --configuration Debug   # debug Lib from Service, the rest as packed
 ```
 
 The versions are printed once for the whole plan, since the iteration number is shared: the change most
@@ -495,6 +497,10 @@ together (a depth starts once the previous one is packed everywhere):
    A project for which `dotnet pack` produces no package (its `IsPackable` is false where `lrun` can't read it) is
    `not-packed` in the result, with a `not-packed` warning (not strict) suggesting `<IsPackable>false</IsPackable>` in its
    csproj, and `"NotPacked": true` in the plan: `verify` no longer expects it. The next `go` tries it, and warns, again.
+
+With a plan made by `pack --configuration <name>`, `clean` and `pack` also get `-c <name>`, and `restore`
+`-p:Configuration=<name>` (a package reference conditioned on the configuration then restores as it will be packed).
+Without one, `dotnet` picks: Release for `pack` (SDK 8 and later).
 
 Like `up`'s, these commands get the `Solution*` properties of the project's solution (`SolutionDir`,
 `SolutionPath`, `SolutionName`, …), as when Visual Studio builds the solution. A project built on its own
@@ -563,7 +569,9 @@ a `package-missing` or `package-stale` diagnostic). `build --verify` runs the sa
 
 Only the project's own folder is looked at: a change to a `Directory.Build.props` above it, or to a library it
 references, doesn't make it stale (the library has its own line). Times are the files' modification times, so a tool
-touching files without changing them makes a library look stale: repacking is the safe answer.
+touching files without changing them makes a library look stale: repacking is the safe answer. The configuration a
+package was packed with (`pack --configuration`) doesn't count either: a Release package of an unchanged library is up to
+date while you debug a Debug build of another.
 
 | Option | Default | Description |
 |---|---|---|
@@ -1102,7 +1110,7 @@ Results:
 |---|---|
 | `build` | `config`, `root`, `localNuget`, `filters` (as typed, or `null`), `scanned` (projects found, without tests and name collisions), `projects` (`total`, `libraries`, `executables`, tools counted as executables), `services` (the executables `up` runs), `tools` (the .NET tools: planned by `pack`, run by `up` only when named), `leftOut` (see below), `gitChanges` (the changed projects, with `--git-changes`), `plot` (with `--plot`). |
 | `list` | `root`, `filters`, `scanned`, `counts` (`total`, `libraries`, `executables`), `projects` in dependency order: `name`, `packageId`, `type` (`library` / `executable`), `depth` (from 0), `version` (the csproj's), `path` (relative to the root), `solution` (full path, or `null`), `dependencies` (as in the config: listed or not), `latestVersion` (always `null`: `list` never queries the sources), `test` (a test project, with `--tests`), `packable` (whether it produces a package, so `pack` plans it), `tool` (a .NET tool: `PackAsTool` true); then `leftOut` and `gitChanges`, as for `build`. `written` is empty. |
-| `status` | `config`, `written` (when the file was last written), `root`, `localNuget`, `build` (the config's `Build` in camelCase, or `null` for an older config), `counts`, `projects` as in `list` (with `latestVersion`), `plan` (`null` without one): `path`, `written`, `olderThanConfig`, `clean`, `packages` in packing order (`project`, `packageId`, `depth`, `from`, `to`); `running`: the `up` running with this config, as in `down`'s `up`, or `null`. `written` (the envelope's) is empty. |
+| `status` | `config`, `written` (when the file was last written), `root`, `localNuget`, `build` (the config's `Build` in camelCase, or `null` for an older config), `counts`, `projects` as in `list` (with `latestVersion`), `plan` (`null` without one): `path`, `written`, `olderThanConfig`, `clean`, `configuration` (absent without one), `packages` in packing order (`project`, `packageId`, `depth`, `from`, `to`); `running`: the `up` running with this config, as in `down`'s `up`, or `null`. `written` (the envelope's) is empty. |
 | `verify` | `config`, `feed`, `libraries` (the packages expected, .NET tools included), `ok`, `missing`, `stale` (counts), `packages` in config order: `project`, `packageId`, `status` (`ok`, `missing`, `stale`), `reason` (for `stale`: `csproj-ahead` or `edited`), `csprojVersion`, `feedVersion` (the newest in the feed), `packedAt`, `editedFile` (relative to the project's folder) and `editedAt` (times in UTC). `build --verify` puts the same object under `verify` in its result. |
 | `pack`, `go` | `plan` (the repack config's path), `packed` (`false` with `--dry-run`, or when packing failed), `packages` in packing order: `project`, `packageId`, `depth`, `from`, `to`, `status`, `durationMs`, `failure`, `skippedFor`. `verify`: with `--verify`, the same object as `verify`'s result, checked once packed (null without it, or when packing failed). `status` is `planned` (dry run), `packed`, `not-packed` (the pack succeeded but produced no package: warning `not-packed`), `failed`, or `skipped` (it depends on a failed project, directly or not: `skippedFor` names the failed ones, null otherwise). `durationMs` is the time in the project's `dotnet` commands. `failure` is `step` (`clean`, `restore`, `pack`), `exitCode`, `output`: the command's error lines, or its last lines when it printed none (at most 20), `errors`: those lines as data, each `code`, `message`, `file`, `line`, `column` and `project` (null when the line doesn't say; `project` is the one being built, maybe one the failing project references), at most 50, and `errorCount`, before that cap. MSBuild's summary repeats each error and a multi-targeted project reports it once per framework: `errors` holds it once. When no line is in MSBuild's format (a crash, a timeout), `errors` is empty: read `output`. |
 | `plot` | `plot`: the page's path. |

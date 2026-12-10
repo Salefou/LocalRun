@@ -127,7 +127,8 @@ internal class RepackConfigBuilder
         {
             LocalNugetPath = config.LocalNugetPath,
             RepackTrees = repackTrees,
-            Clean = repackOptions.CleanBeforeRestore
+            Clean = repackOptions.CleanBeforeRestore,
+            Configuration = repackOptions.Configuration,
         });
     }
 
