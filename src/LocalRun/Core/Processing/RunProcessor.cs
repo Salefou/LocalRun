@@ -419,6 +419,8 @@ public class RunProcessor : IRunProcessor
                 if (e.Data == null) return;
                 logFile?.WriteLine(e.Data);
                 if (capture != null) capture(e.Data);
+                else if (ServiceOutput.IsLaunchSettingsNotice(ServiceOutput.StripAnsi(e.Data)))
+                    logger.LogDebug("{Tag}{Line}", tag, ServiceOutput.StripAnsi(e.Data));
                 else if (style != null && prefix != null) LogColored(e.Data);
                 else logger.LogWarning(DiagnosticEvents.ServiceOutput, "{Tag}{Line}", tag, e.Data);
             };
