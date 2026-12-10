@@ -21,6 +21,10 @@
     "Clean": {
       "description": "Whether each project is cleaned before its restore (pack --clean).",
       "type": "boolean"
+    },
+    "Configuration": {
+      "description": "The build configuration go packs with (pack --configuration), e.g. Debug to step into the packages' code. Absent for dotnet pack's default (Release on SDK 8). Not part of verify: a package packed with another configuration isn't stale.",
+      "type": "string"
     }
   },
   "required": ["LocalNugetPath", "RepackTrees", "Clean"],

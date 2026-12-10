@@ -96,6 +96,7 @@ public class RepackExecutor
         string packFolder = Path.Combine(Path.GetTempPath(), $"localrun-pack-{Guid.NewGuid():N}");
         Stopwatch stopwatch = Stopwatch.StartNew();
         var depths = Depths(repackConfig);
+        var configuration = ConfigurationArguments.Of(repackConfig.Configuration);
         outcomes.Clear();
         foreach (var proj in depths.SelectMany(depth => depth))
             outcomes[proj.Name] = new PackOutcome { Status = PackStatus.Skipped };
@@ -122,9 +123,9 @@ public class RepackExecutor
                     continue;
                 LogDepth(i, depths.Count, runnable, depths[i].Count - runnable.Count);
                 if (repackConfig.Clean)
-                    runnable = await CleanAllAsync(runnable);
-                runnable = await RestoreAllAsync(runnable, repackConfig.LocalNugetPath);
-                await PackAllAsync(runnable, repackConfig.LocalNugetPath, versionsPropsPath, packFolder);
+                    runnable = await CleanAllAsync(runnable, configuration);
+                runnable = await RestoreAllAsync(runnable, repackConfig.LocalNugetPath, configuration);
+                await PackAllAsync(runnable, repackConfig.LocalNugetPath, versionsPropsPath, packFolder, configuration);
                 foreach (var proj in depths[i].Where(proj => outcomes[proj.Name].Status == PackStatus.Failed))
                     failedBehind[proj.Name] = [proj.Name];
             }
@@ -140,8 +141,9 @@ public class RepackExecutor
         if (failedProjects.Count != 0)
             throw ErrorHint.With(new DotnetFailedException(FailureMessage(all, outcomes)), HintFor(failedProjects, all.Count, excludeHint));
         int notPacked = outcomes.Values.Count(outcome => outcome.Status == PackStatus.NotPacked);
-        logger.LogInformation(LogEvents.Done, "Packed {Projects} in {Duration}{NotPacked}",
-            Text.Count(all.Count - notPacked, "project"), Text.Duration(stopwatch.Elapsed),
+        logger.LogInformation(LogEvents.Done, "Packed {Projects}{Configuration} in {Duration}{NotPacked}",
+            Text.Count(all.Count - notPacked, "project"),
+            repackConfig.Configuration is { } name ? $" ({name})" : string.Empty, Text.Duration(stopwatch.Elapsed),
             notPacked == 0 ? string.Empty : $" ({notPacked} produced no package)");
     }
 
@@ -228,12 +230,13 @@ public class RepackExecutor
     /// Packs each project into a folder of its own, then moves what it produced into the feed: the package itself says
     /// which version was packed, whatever set it (a tool setting the version in a target wins over the props file).
     /// </summary>
-    private async Task PackAllAsync(List<ProjectRepack> projects, string nugetRepoPath, string versionsPropsPath, string packFolder)
+    private async Task PackAllAsync(List<ProjectRepack> projects, string nugetRepoPath, string versionsPropsPath, string packFolder,
+        ConfigurationArguments configuration)
     {
         await Task.WhenAll(projects.Select(async proj =>
         {
             string output = Path.Combine(packFolder, Guid.NewGuid().ToString("N"));
-            if (!await RunDotnetAsync("pack", proj, $"pack \"{proj.PathToCsproj}\" --no-restore -o \"{output}\" -p:CustomBeforeMicrosoftCommonProps=\"{versionsPropsPath}\"{NoSummary}{SolutionProperties.Arguments(proj.SolutionPath)}"))
+            if (!await RunDotnetAsync("pack", proj, $"pack \"{proj.PathToCsproj}\" --no-restore -o \"{output}\" -p:CustomBeforeMicrosoftCommonProps=\"{versionsPropsPath}\"{configuration.Build}{NoSummary}{SolutionProperties.Arguments(proj.SolutionPath)}"))
                 return;
             var outcome = outcomes[proj.Name];
             var packed = MoveToFeed(output, nugetRepoPath);
@@ -312,17 +315,17 @@ public class RepackExecutor
     }
 
     /// <returns>The projects cleaned; the others failed.</returns>
-    private Task<List<ProjectRepack>> CleanAllAsync(List<ProjectRepack> projects) =>
+    private Task<List<ProjectRepack>> CleanAllAsync(List<ProjectRepack> projects, ConfigurationArguments configuration) =>
         RunAllAsync(projects, proj =>
-            RunDotnetAsync("clean", proj, $"clean \"{proj.PathToCsproj}\" --verbosity minimal{NoSummary}{SolutionProperties.Arguments(proj.SolutionPath)}"));
+            RunDotnetAsync("clean", proj, $"clean \"{proj.PathToCsproj}\"{configuration.Build} --verbosity minimal{NoSummary}{SolutionProperties.Arguments(proj.SolutionPath)}"));
 
     /// <returns>The projects restored; the others failed.</returns>
-    private Task<List<ProjectRepack>> RestoreAllAsync(List<ProjectRepack> projects, string nugetRepoPath) =>
+    private Task<List<ProjectRepack>> RestoreAllAsync(List<ProjectRepack> projects, string nugetRepoPath, ConfigurationArguments configuration) =>
         // The local feed is added to the sources from NuGet.config (--source would replace them all,
         // breaking restore of any third-party package that isn't in the global packages folder yet).
         // --force: a no-op restore would keep floating *-* references on the previous iteration
         RunAllAsync(projects, proj =>
-            RunDotnetAsync("restore", proj, $"restore \"{proj.PathToCsproj}\" --force -p:RestoreAdditionalProjectSources=\"{nugetRepoPath}\" --verbosity minimal{NoSummary}{SolutionProperties.Arguments(proj.SolutionPath)}"));
+            RunDotnetAsync("restore", proj, $"restore \"{proj.PathToCsproj}\" --force -p:RestoreAdditionalProjectSources=\"{nugetRepoPath}\"{configuration.Restore} --verbosity minimal{NoSummary}{SolutionProperties.Arguments(proj.SolutionPath)}"));
 
     /// <summary>Runs a step on every project at once.</summary>
     /// <returns>The projects it succeeded on, in their order.</returns>

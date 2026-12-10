@@ -316,11 +316,13 @@ internal sealed record StatusResult(
 
 /// <param name="OlderThanConfig">Written before the config: planned from an earlier one (warning <c>plan-older-than-config</c>).</param>
 /// <param name="Clean">Whether go cleans the projects before restoring them (<c>pack --clean</c>).</param>
+/// <param name="Configuration">The build configuration go packs with (<c>pack --configuration</c>), or null for dotnet's default.</param>
 /// <param name="Packages">In the order go packs them: by depth, then by name.</param>
-internal sealed record StatusPlan(string Path, DateTimeOffset Written, bool OlderThanConfig, bool Clean, IReadOnlyList<PlannedPackage> Packages)
+internal sealed record StatusPlan(string Path, DateTimeOffset Written, bool OlderThanConfig, bool Clean, string? Configuration,
+    IReadOnlyList<PlannedPackage> Packages)
 {
     public static StatusPlan Of(string path, DateTimeOffset written, bool olderThanConfig, RepackConfig plan) =>
-        new(path, written, olderThanConfig, plan.Clean, [.. RepackExecutor.Depths(plan).SelectMany(depth => depth)
+        new(path, written, olderThanConfig, plan.Clean, plan.Configuration, [.. RepackExecutor.Depths(plan).SelectMany(depth => depth)
             .Select(proj => new PlannedPackage(proj.Name, proj.PackageIdOrName, proj.Depth, proj.FromVersion.AsVersionString(),
                 proj.ToVersion.AsVersionString()))]);
 }

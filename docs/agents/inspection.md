@@ -19,7 +19,9 @@ Read before changing `StatusText` / `StatusResult`, `BuildRecord` / `ConfigBuild
   source), and since item 11 only those producing a package (`ProjectNode.ProducesPackage`, `docs/agents/versioning.md`;
   since 2026-12-01 the .NET tools too, packed like libraries) less those the plan marks `NotPacked` (`verify --repack-config`, read when the file exists; `build --verify` reads no
   plan: a fresh `build` calls for a new one anyway). Stale = csproj version ahead of the feed's newest by the number alone (as `BaseVersion`), or a file of the
-  project's folder (without `bin`, `obj`, dot-folders, nested projects) newer than that package. `verify` reads the config,
+  project's folder (without `bin`, `obj`, dot-folders, nested projects) newer than that package. The configuration a package
+  was packed with (`pack --configuration`) is never part of it (user feedback, 2026-12-10): a platform packed Release
+  stays up to date while only the chain from one library to the service being debugged is packed Debug. `verify` reads the config,
   `build --verify` checks the one just written, `pack --verify` / `go --verify` the config once the plan is packed, with
   the plan as just updated (user feedback, 2026-12-01: one run instead of two; `go` reads `--config` for it only, the
   plan not recording its config, and checks nothing after a failed pack); same result object. `package-missing` / `package-stale` are not strict:

@@ -7,6 +7,12 @@ bumps the minor version, anything else the patch.
 
 ## [Unreleased]
 
+### Added
+
+- `pack --configuration <name>` packs with that build configuration, e.g. `Debug` to step into a library's code from a
+  service you debug. It goes into the plan (`Configuration` in `repack.config.json`), so `go` packs with it too, and
+  `status` shows it. `verify` ignores it: a package packed with another configuration isn't stale.
+
 ## [0.7.1] - 2026-12-01
 
 `pack` and `go` keep going past a project that fails, and every failure hints the way past it: an `--exclude` for
