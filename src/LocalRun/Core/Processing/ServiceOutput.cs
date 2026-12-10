@@ -33,7 +33,18 @@ internal static partial class ServiceOutput
     [GeneratedRegex(@"^\s*info:|\[[^\]]*\b(INF|INFO)\]", RegexOptions.IgnoreCase)]
     private static partial Regex InformationLine();
 
+    // dotnet run's "Using launch settings from <path>\launchSettings.json...", on stderr: matched on the file name, which
+    // the SDK's translations keep
+    [GeneratedRegex(@"[\\/]launchSettings\.json[""']?\.\.\.\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex LaunchSettingsNotice();
+
     public static string StripAnsi(string line) => AnsiSequence().Replace(line, string.Empty);
+
+    /// <summary>
+    /// Whether a line is <c>dotnet run</c> saying which launch settings it uses: printed on stderr for every service with
+    /// a launch profile, it is no warning, so <c>up</c> logs it at debug level (the service's log file keeps it).
+    /// </summary>
+    public static bool IsLaunchSettingsNotice(string line) => LaunchSettingsNotice().IsMatch(line);
 
     /// <summary>The level a line announces, or null when it doesn't (a message continuation, a stack frame, plain text).</summary>
     public static OutputLevel? DetectLevel(string line)

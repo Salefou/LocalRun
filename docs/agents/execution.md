@@ -79,7 +79,9 @@ why.
   failed before a stop was requested. The Ctrl+C handler is registered before the builds, so a stop during them still
   ends with the result (services `not-started`, exit 0). Each service's output also goes to `--logs`
   (`.lrun/logs/<name>.log`); with `--json`, `UpEvent`s stream through `EventStream`, closed before the one-line document
-  so a late `exited` can't follow it.
+  so a late `exited` can't follow it. A service's stderr line is a `service-output` warning when redirected (its own
+  level on a terminal), except `dotnet run`'s "Using launch settings from …launchSettings.json...": debug level, matched
+  on the file name (the SDK translates the text), kept in the log file.
 - **Failures suggest the way out** (ROADMAP item 9, user feedback, 2026-11-21): a failed build's error gets the hint
   `To start the others: lrun up --exclude <failed>` (warning ahead was turned down: those failures come from the machine
   or a project's own build, which the tool can't foresee). A service exiting with an error before any stop logs, right

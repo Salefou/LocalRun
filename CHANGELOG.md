@@ -18,6 +18,8 @@ bumps the minor version, anything else the patch.
 - `build --git-changes` (and `list`) no longer fails when git can't be loaded (its native library, e.g. with the tool
   installed under a path longer than Windows allows): every project in a git repository counts as changed, with a new
   `git-changes-unavailable` warning, which `--strict` fails on since the filter narrowed nothing there.
+- `up` no longer reports `dotnet run`'s "Using launch settings from …" line as a `service-output` warning for every
+  service with a launch profile (redirected or `--json`): it is logged at debug level, and stays in the service's log.
 
 ## [0.7.1] - 2026-12-01
 

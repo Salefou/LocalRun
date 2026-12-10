@@ -1156,7 +1156,7 @@ Each warning and error has a code, reported in the JSON `diagnostics`. Branch on
 | `open-failed` | A file or page could not be opened. | — |
 | `git-unavailable` | `build`: git could not be loaded (its native library), so the repositories' HEADs that `status` shows are not recorded. `build` succeeds. | — |
 | `package-missing`, `package-stale` | `verify`: a library with no package in the local feed, or an outdated one. `verify` fails on them itself (exit code `6`). | — |
-| `job-object-failed`, `process-killed`, `service-output` | `up`: processes may outlive `lrun` if it is killed; a process killed after the grace period (or on a second Ctrl+C, `down --force`); a service's stderr line. | — |
+| `job-object-failed`, `process-killed`, `service-output` | `up`: processes may outlive `lrun` if it is killed; a process killed after the grace period (or on a second Ctrl+C, `down --force`); a service's stderr line (not `dotnet run`'s "Using launch settings from…", logged at debug level). | — |
 | `stop-signal-failed` | `up`: Ctrl+C could not be passed on to its processes on a stop; those still running are killed after the grace period. | — |
 | `packed-version-differs` | `go`: a package was packed under another version than planned (its build sets the version in a target); the plan now records the version packed. | — |
 | `not-packed` | `go`: `dotnet pack` produced no package for a planned project (`IsPackable` false where `lrun` can't read it); the plan marks it `NotPacked`, `verify` no longer expects it. | — |

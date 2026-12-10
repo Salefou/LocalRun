@@ -32,6 +32,17 @@ public class ServiceOutputTests
         Assert.Null(ServiceOutput.DetectLevel(line));
     }
 
+    [Theory]
+    [InlineData(@"Using launch settings from C:\repos\shop\Gateway\Properties\launchSettings.json...", true)]
+    [InlineData("Using launch settings from /home/dev/shop/Gateway/Properties/launchSettings.json...", true)]
+    [InlineData(@"Utilisation des paramètres de lancement à partir de C:\shop\Properties\launchSettings.json...", true)]
+    [InlineData(@"warn: Gateway[0] Could not read C:\shop\Properties\launchSettings.json", false)]
+    [InlineData("Unhandled exception. System.IO.FileNotFoundException: launchSettings.json...", false)]
+    public void IsLaunchSettingsNotice_matches_dotnet_runs_notice_in_any_language(string line, bool expected)
+    {
+        Assert.Equal(expected, ServiceOutput.IsLaunchSettingsNotice(line));
+    }
+
     [Fact]
     public void StripAnsi_removes_colors_and_hyperlinks_but_keeps_the_text()
     {
